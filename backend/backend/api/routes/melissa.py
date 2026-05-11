@@ -13,7 +13,7 @@ router = APIRouter(prefix="/melissa", tags=["melissa"])
 
 
 def _fallback_response(question: str, context: dict[str, Any]) -> tuple[str, str, list[str]]:
-    """Réponse locale de secours quand Claude n'est pas disponible."""
+    """Réponse locale de secours quand le provider IA n'est pas disponible."""
     q = (question or "").lower()
     predictions = context.get("predictions", {}) if isinstance(context, dict) else {}
     count = int(predictions.get("count", 0) or 0)
@@ -23,14 +23,14 @@ def _fallback_response(question: str, context: dict[str, Any]) -> tuple[str, str
 
     if any(token in q for token in ["gaspillage", "participation", "prediction", "prédiction"]):
         response = (
-            "Je suis en mode secours (Claude indisponible), mais je peux déjà te donner une synthèse locale. "
+            "Je suis en mode secours (provider IA indisponible), mais je peux déjà te donner une synthèse locale. "
             f"Sur {count} prédictions récentes: participation moyenne {avg_part * 100:.1f}% "
             f"et gaspillage moyen {avg_waste * 100:.1f}%."
         )
         actions = [
             "Vérifier les jours avec gaspillage > 20%.",
             "Ajuster les portions des menus les plus exposés.",
-            "Réactiver Claude après ajout de crédits pour une analyse plus fine.",
+            "Réactiver le provider IA (OpenAI ou Claude) pour une analyse plus fine.",
         ]
         return response, "medium", actions
 
@@ -91,13 +91,13 @@ def _fallback_response(question: str, context: dict[str, Any]) -> tuple[str, str
         return response, "low", actions
 
     response = (
-        "Je suis en mode secours: le service Claude est temporairement indisponible, "
+        "Je suis en mode secours: le service IA est temporairement indisponible, "
         "mais je peux continuer avec un résumé local des données disponibles. "
         f"Actuellement, j'ai {count} prédictions en base."
     )
     actions = [
         "Poser une question orientée prédictions (participation, gaspillage).",
-        "Vérifier l'état des crédits Anthropic pour réactiver les réponses avancées.",
+        "Vérifier la configuration OPENAI_API_KEY / CLAUDE_API_KEY pour réactiver les réponses avancées.",
         "Relancer une requête une fois les crédits réapprovisionnés.",
     ]
     return response, "medium", actions
@@ -166,7 +166,7 @@ async def chat(request: ChatRequest, db: Session = Depends(get_db_session)) -> C
             response_text, urgency, next_actions = _fallback_response(request.question, context)
         else:
             try:
-                # Générer la réponse Claude
+                # Générer la réponse IA
                 response_text = melissa.generate_response(
                     question=request.question,
                     context=context,
@@ -200,13 +200,13 @@ async def chat(request: ChatRequest, db: Session = Depends(get_db_session)) -> C
     except Exception as e:
         err = str(e) or repr(e)
 
-        # Erreur Anthropic fréquente: compte sans crédits disponibles.
+        # Erreur provider fréquente: compte sans crédits disponibles.
         if "credit balance is too low" in err.lower():
             raise HTTPException(
                 status_code=503,
                 detail=(
-                    "Service Claude indisponible: crédits Anthropic insuffisants. "
-                    "Ajoutez des crédits dans Plans & Billing puis réessayez."
+                    "Service IA indisponible: crédits insuffisants chez le provider configuré. "
+                    "Ajoutez des crédits dans votre console provider puis réessayez."
                 ),
             )
 
@@ -222,13 +222,14 @@ async def health() -> dict:
         if not melissa.is_available():
             return {
                 "status": "degraded",
-                "reason": "Claude indisponible, mode secours local actif",
+                "reason": "Provider IA indisponible, mode secours local actif",
                 "melissa": "online"
             }
 
         return {
             "status": "healthy",
             "melissa": "online",
+            "provider": melissa.provider_name(),
             "message": "Melissa est prête à répondre!"
         }
     except Exception as e:

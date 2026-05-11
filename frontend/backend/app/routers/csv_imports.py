@@ -11,7 +11,7 @@ from typing import Annotated, Any
 
 import ulid as ulid_lib
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
-from sqlalchemy import desc, select
+from sqlalchemy import desc, func, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -28,6 +28,16 @@ from app.schemas.csv_import import (
 from app.services.menu_service import get_or_create_recipe_for_menu, run_prediction
 
 router = APIRouter(prefix="/data", tags=["Data"])
+
+
+def _is_sqlite_session(db: AsyncSession) -> bool:
+    bind = db.get_bind()
+    return bind is not None and bind.dialect.name == "sqlite"
+
+
+async def _next_id(db: AsyncSession, model: type[CsvImport] | type[Menu]) -> int:
+    current_max = await db.scalar(select(func.max(model.id)))
+    return int(current_max or 0) + 1
 
 
 def _normalize_header(value: str) -> str:
@@ -152,6 +162,7 @@ async def _upsert_menus_from_rows(
 ) -> None:
     normalized: dict[tuple[str, int], dict[str, Any]] = {}
     touched_menus: list[Menu] = []
+    next_menu_id = await _next_id(db, Menu)
 
     for row in rows:
         date_value = (row.get("date") or "").strip()
@@ -200,19 +211,25 @@ async def _upsert_menus_from_rows(
     for key, payload in normalized.items():
         menu = existing_by_key.get(key)
         if menu is None:
+            menu_kwargs: dict[str, Any] = {
+                "ulid": str(ulid_lib.new()),
+                "date": payload["date"],
+                "secteur": payload["secteur"],
+                "code_plat": payload["code_plat"],
+                "nom_plat": payload["nom_plat"],
+                "entree": payload["entree"],
+                "dessert": payload["dessert"],
+                "is_ferie": payload["is_ferie"],
+                "is_vacances": payload["is_vacances"],
+                "planned_servings": payload["planned_servings"],
+                "recipe_id": payload["recipe_id"],
+                "created_by": created_by_id,
+            }
+            menu_kwargs["id"] = next_menu_id
+            next_menu_id = int(next_menu_id or 0) + 1
+
             menu = Menu(
-                ulid=str(ulid_lib.new()),
-                date=payload["date"],
-                secteur=payload["secteur"],
-                code_plat=payload["code_plat"],
-                nom_plat=payload["nom_plat"],
-                entree=payload["entree"],
-                dessert=payload["dessert"],
-                is_ferie=payload["is_ferie"],
-                is_vacances=payload["is_vacances"],
-                planned_servings=payload["planned_servings"],
-                recipe_id=payload["recipe_id"],
-                created_by=created_by_id,
+                **menu_kwargs,
             )
             db.add(menu)
             touched_menus.append(menu)
@@ -297,17 +314,29 @@ async def import_csv(
             detail={"code": "INVALID_CSV", "message": str(e)},
         )
 
-    entity = CsvImport(
-        imported_by_ulid=current_user.ulid,
-        file_name=file.filename,
-        row_count=len(rows),
-        selected_date=selected_date,
-        cantine_id=secteur_id,
-        ai_payload=payload,
-    )
-    db.add(entity)
+    entity_kwargs: dict[str, Any] = {
+        "imported_by_ulid": current_user.ulid,
+        "file_name": file.filename,
+        "row_count": len(rows),
+        "selected_date": selected_date,
+        "cantine_id": secteur_id,
+        "ai_payload": payload,
+    }
+    # Important: on force un id explicite avant tout autoflush pour rester robuste
+    # même quand le schéma historique sqlite n'a pas d'autoincrement natif sur BIGINT.
+    entity_kwargs["id"] = await _next_id(db, CsvImport)
+
+    forced_id = int(entity_kwargs["id"])
+    await db.execute(insert(CsvImport).values(**entity_kwargs))
     await _upsert_menus_from_rows(db, rows, current_user.id)
     await db.flush()
+
+    entity = await db.get(CsvImport, forced_id)
+    if entity is None:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail={"code": "IMPORT_PERSIST_FAILED", "message": "L'import CSV n'a pas pu être persisté."},
+        )
 
     return CsvImportResponse(
         id=entity.id,

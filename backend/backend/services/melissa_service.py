@@ -1,6 +1,6 @@
 """
 Service pour Melissa - Assistante IA SmartCanteen.
-Gère la conversation avec Claude et la contextualisation intelligente.
+Gère la conversation avec OpenAI/Claude et la contextualisation intelligente.
 """
 
 import json
@@ -10,20 +10,41 @@ from backend.core.settings import settings
 
 
 class MelissaService:
-    """Service pour générer des réponses intelligentes avec Claude."""
+    """Service pour générer des réponses intelligentes avec un provider LLM."""
 
     def __init__(self):
         self.client = None
-        if settings.claude_api_key:
+        self.provider = None
+
+        # OpenAI est prioritaire si les deux clés sont présentes.
+        if settings.openai_api_key:
+            try:
+                from openai import OpenAI
+
+                self.client = OpenAI(api_key=settings.openai_api_key)
+                self.provider = "openai"
+            except Exception as e:
+                print(f"Erreur lors de l'initialisation d'OpenAI: {e}")
+
+        if self.client is None and settings.claude_api_key:
             try:
                 import anthropic
+
                 self.client = anthropic.Anthropic(api_key=settings.claude_api_key)
+                self.provider = "anthropic"
             except Exception as e:
-                print(f"⚠️  Erreur lors de l'initialisation de Claude: {e}")
+                print(f"Erreur lors de l'initialisation de Claude: {e}")
 
     def is_available(self) -> bool:
-        """Vérifie si le service Claude est disponible."""
+        """Vérifie si un provider IA est disponible."""
         return self.client is not None
+
+    def provider_name(self) -> str:
+        if self.provider == "openai":
+            return "OpenAI"
+        if self.provider == "anthropic":
+            return "Claude"
+        return "Aucun"
 
     def build_system_prompt(self, context: dict[str, Any]) -> str:
         """Construit un prompt système riche avec le contexte du projet."""
@@ -70,10 +91,10 @@ class MelissaService:
             conversation_history: L'historique de conversation (optionnel)
 
         Returns:
-            La réponse générée par Claude
+            La réponse générée par le provider IA
         """
         if not self.is_available():
-            raise ValueError("Service Claude non disponible. Vérifiez CLAUDE_API_KEY.")
+            raise ValueError("Service IA non disponible. Vérifiez OPENAI_API_KEY ou CLAUDE_API_KEY.")
 
         system_prompt = self.build_system_prompt(context)
 
@@ -85,6 +106,20 @@ class MelissaService:
 
         # Ajouter la nouvelle question
         messages.append({"role": "user", "content": question})
+
+        if self.provider == "openai":
+            response = self.client.chat.completions.create(
+                model=settings.openai_model,
+                max_tokens=1024,
+                temperature=0.4,
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    *messages,
+                ],
+            )
+
+            content = response.choices[0].message.content if response.choices else None
+            return content or "Je n'ai pas pu générer de réponse."
 
         response = self.client.messages.create(
             model="claude-3-5-sonnet-20241022",
@@ -111,13 +146,28 @@ Contexte:
 
 Réponds uniquement avec: 'low', 'medium', 'high', ou 'critical'"""
 
-        response = self.client.messages.create(
-            model="claude-3-5-sonnet-20241022",
-            max_tokens=10,
-            messages=[{"role": "user", "content": classification_prompt}],
-        )
+        if not self.is_available():
+            return "medium"
 
-        result = response.content[0].text.strip().lower()
+        if self.provider == "openai":
+            response = self.client.chat.completions.create(
+                model=settings.openai_model,
+                max_tokens=10,
+                temperature=0,
+                messages=[
+                    {"role": "system", "content": "Réponds uniquement avec low, medium, high ou critical."},
+                    {"role": "user", "content": classification_prompt},
+                ],
+            )
+            result = (response.choices[0].message.content or "").strip().lower()
+        else:
+            response = self.client.messages.create(
+                model="claude-3-5-sonnet-20241022",
+                max_tokens=10,
+                messages=[{"role": "user", "content": classification_prompt}],
+            )
+            result = response.content[0].text.strip().lower()
+
         return result if result in ["low", "medium", "high", "critical"] else "medium"
 
     def suggest_next_actions(self, context: dict[str, Any]) -> list[str]:
@@ -128,14 +178,29 @@ Contexte: {json.dumps(context, indent=2, ensure_ascii=False, default=str)}
 Réponds uniquement avec une liste JSON de 3 actions max:
 ["Action 1", "Action 2", "Action 3"]"""
 
-        response = self.client.messages.create(
-            model="claude-3-5-sonnet-20241022",
-            max_tokens=200,
-            messages=[{"role": "user", "content": actions_prompt}],
-        )
+        if not self.is_available():
+            return []
+
+        if self.provider == "openai":
+            response = self.client.chat.completions.create(
+                model=settings.openai_model,
+                max_tokens=200,
+                temperature=0.3,
+                messages=[
+                    {"role": "system", "content": "Réponds uniquement avec une liste JSON valide de 3 actions max."},
+                    {"role": "user", "content": actions_prompt},
+                ],
+            )
+            content = (response.choices[0].message.content or "").strip()
+        else:
+            response = self.client.messages.create(
+                model="claude-3-5-sonnet-20241022",
+                max_tokens=200,
+                messages=[{"role": "user", "content": actions_prompt}],
+            )
+            content = response.content[0].text.strip()
 
         try:
-            content = response.content[0].text.strip()
             # Extraire la liste JSON
             start = content.find("[")
             end = content.rfind("]") + 1

@@ -7,7 +7,7 @@ from datetime import date, datetime, timezone
 
 import httpx
 import ulid as ulid_lib
-from sqlalchemy import and_, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -20,6 +20,16 @@ from app.schemas.menu import MenuCreate, MenuUpdate
 logger = logging.getLogger("smartcanteen")
 
 WEATHER_DEFAULTS = {"temperature": 12.0, "humidite": 65.0, "vent": 3.0}
+
+
+def _is_sqlite_session(db: AsyncSession) -> bool:
+    bind = db.get_bind()
+    return bind is not None and bind.dialect.name == "sqlite"
+
+
+async def _next_id_sqlite(db: AsyncSession, model: type[Menu] | type[Recipe]) -> int:
+    current_max = await db.scalar(select(func.max(model.id)))
+    return int(current_max or 0) + 1
 
 
 def _recipe_slug(code_plat: str, nom_plat: str) -> str:
@@ -38,11 +48,16 @@ async def get_or_create_recipe_for_menu(db: AsyncSession, code_plat: str, nom_pl
     if recipe is not None:
         return recipe
 
+    recipe_kwargs: dict[str, object] = {
+        "ulid": str(ulid_lib.new()),
+        "slug": slug,
+        "name": nom_plat,
+        "code_plat": code_plat,
+    }
+    recipe_kwargs["id"] = await _next_id_sqlite(db, Recipe)
+
     recipe = Recipe(
-        ulid=str(ulid_lib.new()),
-        slug=slug,
-        name=nom_plat,
-        code_plat=code_plat,
+        **recipe_kwargs,
     )
     db.add(recipe)
     await db.flush()
@@ -69,19 +84,24 @@ async def get_menu_by_ulid(db: AsyncSession, menu_ulid: str) -> Menu | None:
 
 async def create_menu(db: AsyncSession, data: MenuCreate, created_by_id: int) -> Menu:
     recipe = await get_or_create_recipe_for_menu(db, data.code_plat, data.nom_plat)
+    menu_kwargs: dict[str, object] = {
+        "ulid": str(ulid_lib.new()),
+        "date": data.date,
+        "secteur": data.secteur,
+        "code_plat": data.code_plat,
+        "nom_plat": data.nom_plat,
+        "entree": data.entree,
+        "dessert": data.dessert,
+        "is_ferie": data.is_ferie,
+        "is_vacances": data.is_vacances,
+        "planned_servings": data.planned_servings,
+        "recipe_id": recipe.id,
+        "created_by": created_by_id,
+    }
+    menu_kwargs["id"] = await _next_id_sqlite(db, Menu)
+
     menu = Menu(
-        ulid=str(ulid_lib.new()),
-        date=data.date,
-        secteur=data.secteur,
-        code_plat=data.code_plat,
-        nom_plat=data.nom_plat,
-        entree=data.entree,
-        dessert=data.dessert,
-        is_ferie=data.is_ferie,
-        is_vacances=data.is_vacances,
-        planned_servings=data.planned_servings,
-        recipe_id=recipe.id,
-        created_by=created_by_id,
+        **menu_kwargs,
     )
     db.add(menu)
     try:

@@ -2,8 +2,7 @@
 
 from datetime import date, datetime
 
-from sqlalchemy.dialects.mysql import BIGINT as MysqlBigInt, TINYINT as MysqlTinyInt
-from sqlalchemy.dialects.mysql import BIGINT as MysqlBigInt, TINYINT as MysqlTinyInt
+from sqlalchemy.dialects.mysql import BIGINT as MysqlBigInt
 from sqlalchemy import (
     BigInteger, Boolean, CheckConstraint, Date, DateTime,
     Float, ForeignKey, SmallInteger, String, UniqueConstraint, func,
@@ -23,7 +22,8 @@ class Menu(Base):
     id: Mapped[int] = mapped_column(MysqlBigInt(unsigned=True), primary_key=True, autoincrement=True)
     ulid: Mapped[str] = mapped_column(String(26), unique=True, nullable=False)
     date: Mapped[date] = mapped_column(Date, nullable=False)
-    secteur: Mapped[int] = mapped_column(MysqlTinyInt(unsigned=True), nullable=False)
+    # Use a generic integer type to stay compatible with SQLite in local dev.
+    secteur: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     code_plat: Mapped[str] = mapped_column(String(20), nullable=False)
     nom_plat: Mapped[str] = mapped_column(String(255), nullable=False)
     entree: Mapped[str | None] = mapped_column(String(255), nullable=True)

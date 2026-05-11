@@ -273,24 +273,6 @@ export default function StocksPage() {
     }
   };
 
-  const handleQuickStockUpdate = async (product: InventoryProduct, currentStock: number) => {
-    setUpdatingProductUlid(product.ulid);
-    try {
-      const updated = await updateInventoryProductApi(product.ulid, { current_stock: currentStock });
-      setProducts((prev) => prev.map((item) => (item.ulid === updated.ulid ? updated : item)));
-      await loadAll(true);
-    } catch (updateError: unknown) {
-      showAlertToast({
-        level: "critical",
-        title: "Mise a jour du stock impossible",
-        message: extractApiError(updateError).message,
-        actionLabel: "Verifier la valeur saisie et relancer la mise a jour.",
-      });
-    } finally {
-      setUpdatingProductUlid(null);
-    }
-  };
-
   const handleSaveProduct = async (product: InventoryProduct) => {
     const draft = productDrafts[product.ulid];
     if (!draft || !draft.name.trim() || !draft.unit.trim()) {
@@ -604,7 +586,7 @@ export default function StocksPage() {
         {planIssuesCount > 0 && (
           <Card className="border-amber-200 bg-amber-50">
             <CardContent className="p-4 text-sm text-amber-900">
-              {planIssuesCount} element(s) a completer ou a corriger avant d'avoir un calcul stock totalement fiable.
+              {planIssuesCount} element(s) a completer ou a corriger avant d&apos;avoir un calcul stock totalement fiable.
             </CardContent>
           </Card>
         )}

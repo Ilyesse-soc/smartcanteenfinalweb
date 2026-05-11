@@ -30,7 +30,7 @@ export function CredentialsModal({ items, onAcknowledge }: CredentialsModalProps
   const [visiblePw, setVisiblePw] = useState<Record<number, boolean>>({});
   const [copied, setCopied] = useState<CopyKey>(null);
   const [idleWarn, setIdleWarn] = useState(false);
-  const lastActivityRef = useRef<number>(Date.now());
+  const lastActivityRef = useRef<number>(0);
   const containerRef = useRef<HTMLDivElement>(null);
 
   const bumpActivity = useCallback(() => {
@@ -53,6 +53,7 @@ export function CredentialsModal({ items, onAcknowledge }: CredentialsModalProps
   }, [bumpActivity]);
 
   useEffect(() => {
+    lastActivityRef.current = Date.now();
     const t = window.setInterval(() => {
       if (Date.now() - lastActivityRef.current >= IDLE_WARN_MS) {
         setIdleWarn(true);

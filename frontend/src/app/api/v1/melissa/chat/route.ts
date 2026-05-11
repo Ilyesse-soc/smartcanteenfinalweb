@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import OpenAI from "openai";
 
 import { fetchWeatherForDate, WEATHER_DEFAULTS } from "@/lib/api/weather";
 
@@ -175,6 +176,44 @@ function weatherSentence(item: { date: string; temperature: number; humidite: nu
   return `${item.date}: ${Math.round(item.temperature)}°C, ${Math.round(item.humidite)}% humidité, ${Math.round(item.vent)} km/h`;
 }
 
+type OpenAiFailure = {
+  status: number | null;
+  reason: string;
+  action: string;
+};
+
+function getOpenAiFailure(err: unknown): OpenAiFailure | null {
+  if (!err || typeof err !== "object") return null;
+
+  const candidate = err as { status?: unknown; code?: unknown; type?: unknown; message?: unknown };
+  const status = typeof candidate.status === "number" ? candidate.status : null;
+  const code = typeof candidate.code === "string" ? candidate.code : "";
+  const type = typeof candidate.type === "string" ? candidate.type : "";
+  const message = typeof candidate.message === "string" ? candidate.message : "Erreur OpenAI inconnue.";
+
+  if (status === 429 || code === "insufficient_quota" || type === "insufficient_quota") {
+    return {
+      status,
+      reason: "quota OpenAI dépassé",
+      action: "Vérifier la facturation et les quotas de la clé OpenAI dans le dashboard OpenAI.",
+    };
+  }
+
+  if (status === 401) {
+    return {
+      status,
+      reason: "clé OpenAI invalide",
+      action: "Vérifier la valeur OPENAI_API_KEY dans .env.local puis redémarrer Next.js.",
+    };
+  }
+
+  return {
+    status,
+    reason: message,
+    action: "Consulter les logs serveur Next.js pour le détail de l'erreur OpenAI.",
+  };
+}
+
 async function buildLiveContext(question: string): Promise<MelissaContext> {
   const authHeader = await getAuthHeader();
   const todayIso = parisTodayIso();
@@ -210,6 +249,102 @@ async function buildLiveContext(question: string): Promise<MelissaContext> {
       week: wantsWeeklyWeather ? weatherRows : undefined,
     },
   };
+}
+
+function buildSystemPrompt(context: MelissaContext): string {
+  const { dashboard, stocks, menuPlans, weather } = context;
+
+  const todayMenus = dashboard?.today_menus ?? [];
+  const upcomingMenus = dashboard?.upcoming_menus ?? [];
+  const alerts = dashboard?.alerts ?? [];
+  const criticalStocks = (stocks?.items ?? []).filter((i) => i.status?.toLowerCase() === "critical");
+  const warningStocks = (stocks?.items ?? []).filter((i) => i.status?.toLowerCase() === "warning");
+  const readyPlans = menuPlans.filter((p) => p.is_ready);
+  const incompletePlans = menuPlans.filter((p) => !p.is_ready);
+
+  return `Tu es Melissa, l'assistante IA de SmartCanteen.
+Tu aides les gestionnaires de cantine à :
+- Analyser les stocks et prévenir les ruptures
+- Optimiser la production et réduire le gaspillage
+- Interpréter les prévisions de participation
+- Gérer les menus et planifier les services
+
+Réponds TOUJOURS en JSON valide avec ce format exact :
+{
+  "response": "ta réponse claire et professionnelle en français",
+  "urgency": "low|medium|high|critical",
+  "next_actions": ["action 1", "action 2", "action 3"]
+}
+
+=== DONNÉES EN TEMPS RÉEL ===
+
+📅 Aujourd'hui : ${parisTodayIso()}
+
+🌤️ MÉTÉO
+${weatherSentence(weather.today)}${weather.today.fallback ? " (données de secours)" : ""}
+${weather.week ? `Prévisions semaine :\n${weather.week.map(weatherSentence).join("\n")}` : ""}
+
+🍽️ MENUS DU JOUR (${todayMenus.length} menus publiés)
+${
+  todayMenus.length > 0
+    ? todayMenus
+        .map(
+          (m) =>
+            `- Secteur ${m.secteur}: ${m.nom_plat}${m.predicted_participation_pct != null ? ` | Participation: ${Math.round(m.predicted_participation_pct)}%` : ""}${m.predicted_waste_pct != null ? ` | Gaspillage: ${Math.round(m.predicted_waste_pct)}%` : ""}`,
+        )
+        .join("\n")
+    : "Aucun menu publié aujourd'hui."
+}
+
+📅 MENUS À VENIR
+${
+  upcomingMenus.length > 0
+    ? upcomingMenus
+        .slice(0, 10)
+        .map((m) => `- ${m.date} Secteur ${m.secteur}: ${m.nom_plat}`)
+        .join("\n")
+    : "Aucun menu planifié."
+}
+
+📦 PLANS MENUS (7 jours) — Prêts: ${readyPlans.length} | Incomplets: ${incompletePlans.length}
+${
+  incompletePlans.length > 0
+    ? `Menus à corriger:\n${incompletePlans
+        .slice(0, 5)
+        .map((p) => `- ${p.date} Secteur ${p.secteur} ${p.nom_plat}: ${p.issues.join(", ")}`)
+        .join("\n")}`
+    : "Tous les plans sont complets."
+}
+
+🏭 STOCKS — Critiques: ${stocks?.critical_count ?? 0} | Alertes: ${stocks?.warning_count ?? 0} | OK: ${stocks?.healthy_count ?? 0}
+${
+  criticalStocks.length > 0
+    ? `Stocks critiques:\n${criticalStocks
+        .map(
+          (i) =>
+            `- ${i.product}: besoin ${formatNumber(i.required_quantity)} ${i.unit}, en stock ${formatNumber(i.reference_stock)} ${i.unit}, reste ${formatNumber(i.remaining_quantity)} ${i.unit}`,
+        )
+        .join("\n")}`
+    : ""
+}
+${
+  warningStocks.length > 0
+    ? `Stocks à surveiller:\n${warningStocks
+        .slice(0, 5)
+        .map((i) => `- ${i.product}: reste ${formatNumber(i.remaining_quantity)} ${i.unit}`)
+        .join("\n")}`
+    : ""
+}
+
+⚠️ ALERTES ACTIVES (${alerts.length})
+${alerts.length > 0 ? alerts.map((a) => `- [${a.severity?.toUpperCase() ?? "INFO"}] ${a.title}: ${a.message}`).join("\n") : "Aucune alerte active."}
+
+📊 KPIs
+${dashboard?.kpis?.map((k) => `- ${k.label}: ${k.value}${k.detail ? ` (${k.detail})` : ""}`).join("\n") ?? "Pas de KPIs disponibles."}
+
+=== FIN DES DONNÉES ===
+
+Utilise ces données pour répondre de façon précise. Si les données sont insuffisantes, dis-le honnêtement.`;
 }
 
 function buildDetailedFallback(question: string, context: MelissaContext) {
@@ -392,61 +527,71 @@ export async function POST(req: Request) {
     return NextResponse.json({ detail: "Question manquante." }, { status: 400 });
   }
 
-  try {
-    const healthRes = await fetch(`${MELISSA_API_URL}/melissa/health`, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(8_000),
-    });
-    const health = (await healthRes.json().catch(() => ({ status: "error" }))) as { status?: string };
+  // Récupérer les données réelles en parallèle
+  const context = await buildLiveContext(body.question);
 
-    if (health.status === "healthy") {
-      const context = await buildLiveContext(body.question);
-      const res = await fetch(`${MELISSA_API_URL}/melissa/chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-        cache: "no-store",
-        signal: AbortSignal.timeout(20_000),
+  // ── Priorité 1 : OpenAI directement depuis Next.js (clé serveur, jamais exposée) ──
+  const openaiKey = process.env.OPENAI_API_KEY;
+  if (openaiKey && openaiKey !== "sk-...") {
+    try {
+      const openai = new OpenAI({ apiKey: openaiKey });
+
+      const systemPrompt = buildSystemPrompt(context);
+
+      const conversationMessages: { role: "user" | "assistant"; content: string }[] = (
+        body.conversation_history ?? []
+      ).map((m) => ({ role: m.role, content: m.content }));
+
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4.1-mini",
+        messages: [
+          { role: "system", content: systemPrompt },
+          ...conversationMessages,
+          { role: "user", content: body.question },
+        ],
+        temperature: 0.7,
+        max_tokens: 1200,
+        response_format: { type: "json_object" },
       });
 
-      const raw = await res.text();
-      const data = raw ? safeJsonParse(raw) : null;
-
-      if (!res.ok) {
-        return NextResponse.json(
-          { detail: extractDetail(data) || "Erreur lors de la communication avec Melissa." },
-          { status: res.status },
-        );
+      const rawContent = completion.choices[0]?.message?.content ?? "{}";
+      let parsed: { response?: string; urgency?: string; next_actions?: string[] } = {};
+      try {
+        parsed = JSON.parse(rawContent) as typeof parsed;
+      } catch {
+        parsed = { response: rawContent };
       }
 
-      if (isLegacyFallbackResponse(data)) {
-        const fallback = buildDetailedFallback(body.question, context);
-        return NextResponse.json({ ...fallback, context_summary: context }, { status: 200 });
-      }
+      return NextResponse.json({
+        response: parsed.response ?? rawContent,
+        urgency: parsed.urgency ?? "low",
+        next_actions: Array.isArray(parsed.next_actions) ? parsed.next_actions : [],
+        provider: "openai",
+      });
+    } catch (err) {
+      console.error("[Melissa OpenAI error]", err);
 
-      return NextResponse.json(data, { status: 200 });
-    }
-
-    const context = await buildLiveContext(body.question);
-    const fallback = buildDetailedFallback(body.question, context);
-
-    return NextResponse.json(
-      {
-        ...fallback,
-        context_summary: context,
-      },
-      { status: 200 },
-    );
-  } catch {
-    try {
-      const context = await buildLiveContext(body.question);
+      const failure = getOpenAiFailure(err);
       const fallback = buildDetailedFallback(body.question, context);
-      return NextResponse.json({ ...fallback, context_summary: context }, { status: 200 });
-    } catch {
+
       return NextResponse.json(
-        { detail: "Melissa est indisponible pour le moment." },
-        { status: 503 },
+        {
+          ...fallback,
+          response: `OpenAI indisponible (${failure?.reason ?? "erreur inconnue"}). ${fallback.response}`,
+          urgency: fallback.urgency === "low" ? "medium" : fallback.urgency,
+          next_actions: [
+            failure?.action ?? "Vérifier la configuration OpenAI côté serveur.",
+            ...(fallback.next_actions ?? []).slice(0, 2),
+          ],
+          provider: "fallback",
+          openai_status: failure?.status ?? null,
+        },
+        { status: 200 },
       );
     }
   }
+
+  // ── Priorité 2 : fallback basé sur les mots-clés + données réelles ──
+  const fallback = buildDetailedFallback(body.question, context);
+  return NextResponse.json({ ...fallback }, { status: 200 });
 }

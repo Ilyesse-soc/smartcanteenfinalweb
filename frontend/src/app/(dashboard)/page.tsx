@@ -333,7 +333,7 @@ export default function Home() {
                 </div>
               ) : (
                 <div className="flex min-h-48 items-center justify-center text-sm text-muted-foreground">
-                  Aucun menu publie pour aujourd'hui.
+                  Aucun menu publie pour aujourd&apos;hui.
                 </div>
               )}
             </CardContent>

@@ -50,16 +50,15 @@ export function AppSidebar() {
   const pathname = usePathname();
   const { user, logout } = useAuth();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
-  const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
-
-  useEffect(() => {
+  const [collapsed, setCollapsed] = useState(() => {
+    if (typeof window === "undefined") return false;
     try {
-      if (localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1") setCollapsed(true);
+      return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1";
     } catch {
-      /* ignore */
+      return false;
     }
-  }, []);
+  });
+  const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
 
   const toggleCollapsed = useCallback(() => {
     setCollapsed((prev) => {

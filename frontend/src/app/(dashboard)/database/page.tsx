@@ -23,6 +23,7 @@ import {
   saveLastCsvImport,
 } from "@/lib/csv/cantineCsv";
 import { apiClient, extractApiError } from "@/lib/api/client";
+import type { AiPredictionRequest } from "@/types";
 
 const importSteps = [
   { p: 30, t: "Insertion…", s: "438 / 1 247 lignes" },
@@ -182,7 +183,7 @@ export default function DatabasePage() {
                   importedAt: data.importedAt,
                   sourceFileName: data.sourceFileName,
                   source: { date: data.source?.date ?? null, cantineId: data.source?.cantineId ?? null },
-                  payload: data.payload as any,
+                  payload: data.payload as AiPredictionRequest,
                 });
 
                 setSavedInfo({ id: data.id, rowCount: data.rowCount, fileName: data.sourceFileName });

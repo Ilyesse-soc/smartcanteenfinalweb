@@ -5,6 +5,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { UserPlus, Search, Users } from "lucide-react";
 import { MembersList } from "./MembersList";
@@ -14,10 +15,9 @@ import { InviteModal } from "./InviteModal";
 import { CredentialsModal, type CredentialLine } from "./CredentialsModal";
 import { listUsersApi } from "@/lib/api/users";
 import { listInvitationsApi } from "@/lib/api/invitations";
-import { useCurrentUser, useHasRole } from "@/lib/auth/hooks";
+import { useHasRole } from "@/lib/auth/hooks";
 
 export function MembersPage() {
-  const currentUser = useCurrentUser();
   const isAdmin = useHasRole("admin");
   const [showInvite, setShowInvite] = useState(false);
   const [credentialsLines, setCredentialsLines] = useState<CredentialLine[] | null>(null);
@@ -45,9 +45,9 @@ export function MembersPage() {
       <header className="bg-card border-b border-border px-8 py-4 flex items-center justify-between sticky top-0 z-30 shadow-sm">
         <div>
           <p className="text-xs text-muted-foreground mb-1">
-            <a href="/" className="text-primary font-medium hover:underline">
+            <Link href="/" className="text-primary font-medium hover:underline">
               Dashboard
-            </a>
+            </Link>
             {" / "}Paramètres{" / "}
             <span className="text-foreground">Gestion des accès</span>
           </p>

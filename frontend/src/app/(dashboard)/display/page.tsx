@@ -216,10 +216,8 @@ export default function DisplayPage() {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [manualRefreshToken, setManualRefreshToken] = useState(0);
 
-  const today = useMemo(
-    () => new Date(now.getFullYear(), now.getMonth(), now.getDate()),
-    [now.getFullYear(), now.getMonth(), now.getDate()],
-  );
+  const todayKey = format(now, "yyyy-MM-dd");
+  const today = useMemo(() => new Date(`${todayKey}T00:00:00`), [todayKey]);
   const todayIso = isoDate(today);
   const weekStart = useMemo(() => startOfWeek(today, { weekStartsOn: 1 }), [today]);
   const weekMenuDays = useMemo(
@@ -326,7 +324,7 @@ export default function DisplayPage() {
                   </h2>
                   <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
                     Menus du jour, disponibilites estimees, nutrition et meteo de la semaine
-                    sont rafraichis automatiquement pour l'ecran de la cantine.
+                    sont rafraichis automatiquement pour l&apos;ecran de la cantine.
                   </p>
                 </div>
               </div>
@@ -354,7 +352,7 @@ export default function DisplayPage() {
               <div className="rounded-2xl border border-border/70 bg-background/75 p-4">
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <UtensilsCrossed className="size-4" />
-                  Menus publies aujourd'hui
+                  Menus publies aujourd&apos;hui
                 </div>
                 <p className="mt-3 text-3xl font-semibold text-foreground">{menusPublished}/3</p>
                 <p className="mt-1 text-sm text-muted-foreground">
@@ -410,7 +408,7 @@ export default function DisplayPage() {
               {loading ? (
                 <div className="flex min-h-64 items-center justify-center gap-2 text-sm text-muted-foreground">
                   <Loader2 className="size-4 animate-spin" />
-                  Chargement de l'ecran cantine...
+                  Chargement de l&apos;ecran cantine...
                 </div>
               ) : (
                 <div className="grid gap-4 lg:grid-cols-3">
@@ -500,12 +498,12 @@ export default function DisplayPage() {
                 Conditions du jour
               </CardTitle>
               <CardDescription>
-                Meteo live du site et indicateurs utiles pour l'ecran public.
+                Meteo live du site et indicateurs utiles pour l&apos;ecran public.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="rounded-2xl border border-border/70 bg-gradient-to-br from-sky-500/10 to-emerald-500/10 p-4">
-                <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Aujourd'hui</p>
+                <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Aujourd&apos;hui</p>
                 <p className="mt-2 text-4xl font-semibold text-foreground">
                   {Math.round(todayWeather.temperature)}°C
                 </p>

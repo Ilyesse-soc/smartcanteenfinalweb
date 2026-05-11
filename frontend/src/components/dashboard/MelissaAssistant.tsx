@@ -16,6 +16,10 @@ interface MelissaMessage extends ChatMessage {
   nextActions?: string[];
 }
 
+function isMelissaUrgency(value: unknown): value is MelissaMessage["urgency"] {
+  return value === "low" || value === "medium" || value === "high" || value === "critical";
+}
+
 const QUICK_QUESTIONS = [
   "Resume-moi les stocks",
   "Quels menus sont prets cette semaine ?",
@@ -38,69 +42,6 @@ const URGENCY_LABELS: Record<string, string> = {
   critical: "Critique ⚠️",
 };
 
-
-function isoDate(date: Date) {
-  const yyyy = date.getFullYear();
-  const mm = String(date.getMonth() + 1).padStart(2, "0");
-  const dd = String(date.getDate()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}`;
-}
-
-function plusDays(base: Date, days: number) {
-  const next = new Date(base);
-  next.setDate(next.getDate() + days);
-  return next;
-}
-
-function normalize(text: string) {
-  return text
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9\s]/g, " ");
-}
-
-function formatWeatherLine(date: string, weather: any) {
-  return `${date}: ${Math.round(weather.temperature)}°C, ${Math.round(weather.humidite)}% humidite, ${Math.round(weather.vent)} km/h vent`;
-}
-
-
-function stockSection(context: any) {
-  return ""; // Dépréciée - gérée par Melissa IA
-}
-
-function menuSection(context: any) {
-  return ""; // Dépréciée - gérée par Melissa IA
-}
-
-function alertSection(context: any) {
-  return ""; // Dépréciée - gérée par Melissa IA
-}
-
-function databaseSection(context: any) {
-  return ""; // Dépréciée - gérée par Melissa IA
-}
-
-function weatherSection(context: any) {
-  return ""; // Dépréciée - gérée par Melissa IA
-}
-
-function predictionSection(context: any) {
-  return ""; // Dépréciée - gérée par Melissa IA
-}
-
-function sectorSection(context: any) {
-  return ""; // Dépréciée - gérée par Melissa IA
-}
-
-function generalSection(context: any) {
-  return ""; // Dépréciée - gérée par Melissa IA
-}
-
-function buildMelissaAnswer(question: string, context: any) {
-  return ""; // Dépréciée - gérée par Melissa IA
-}
-
 export function MelissaAssistant() {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -115,12 +56,14 @@ export function MelissaAssistant() {
     },
   ]);
   const [isHealthy, setIsHealthy] = useState(false);
+  const [provider, setProvider] = useState<string>("unknown");
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   // Vérifier la santé de Melissa au démarrage
   useEffect(() => {
     checkMelissaHealthApi().then((health) => {
       setIsHealthy(health.status === "healthy" || health.status === "degraded");
+      setProvider((health as { provider?: string }).provider ?? "unknown");
     });
   }, []);
 
@@ -156,7 +99,7 @@ export function MelissaAssistant() {
             id: `assistant-${Date.now()}`,
             role: "assistant",
             content:
-              "Désolée, je ne suis pas encore connectée. Assure-toi que CLAUDE_API_KEY est configurée dans les variables d'environnement du backend.",
+              "Désolée, je ne suis pas encore connectée. Assure-toi que les clés API sont configurées dans les variables d'environnement du backend.",
             timestamp: new Date(),
           },
         ]);
@@ -183,7 +126,7 @@ export function MelissaAssistant() {
         role: "assistant",
         content: response.response,
         timestamp: new Date(),
-        urgency: response.urgency as any,
+        urgency: isMelissaUrgency(response.urgency) ? response.urgency : undefined,
         nextActions: response.next_actions,
       };
 
@@ -275,7 +218,7 @@ export function MelissaAssistant() {
                     {loading
                       ? "Analyse en cours..."
                       : isHealthy
-                        ? "En ligne ✓"
+                        ? `En ligne ✓${provider === "openai" ? " · OpenAI" : ""}`
                         : "Hors ligne ✗"}
                   </div>
                 </div>

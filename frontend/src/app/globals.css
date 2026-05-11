@@ -8,8 +8,8 @@
 
 @theme inline {
   /* --- Fonts --- */
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-heading: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-plus-jakarta), "Avenir Next", "Segoe UI", sans-serif;
+  --font-heading: var(--font-space-grotesk), var(--font-plus-jakarta), "Avenir Next", sans-serif;
   --font-mono: ui-monospace, monospace;
 
   /* --- Colors (mapped from CSS vars) --- */

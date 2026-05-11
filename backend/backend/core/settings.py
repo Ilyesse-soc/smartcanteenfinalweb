@@ -30,6 +30,18 @@ class Settings(BaseSettings):
         description="Clé API Claude pour le chatbot intelligent Melissa.",
     )
 
+    openai_api_key: str = Field(
+        default="",
+        alias="OPENAI_API_KEY",
+        description="Clé API OpenAI pour le chatbot intelligent Melissa.",
+    )
+
+    openai_model: str = Field(
+        default="gpt-4o-mini",
+        alias="OPENAI_MODEL",
+        description="Modèle OpenAI utilisé par Melissa.",
+    )
+
     @property
     def cors_origin_list(self) -> list[str]:
         raw = (self.cors_origins or "").strip()
