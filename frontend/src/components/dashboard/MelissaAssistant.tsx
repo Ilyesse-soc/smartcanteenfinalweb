@@ -9,6 +9,64 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { askMelissaApi, checkMelissaHealthApi, type ChatMessage } from "@/lib/api/melissa";
 
+// ─── Étapes de chargement ─────────────────────────────────────────────────────
+
+const LOADING_STEPS = [
+  { label: "Collecte des données en temps réel…",  duration: 600 },
+  { label: "Analyse des stocks et des menus…",      duration: 700 },
+  { label: "Consultation des prévisions IA…",       duration: 600 },
+  { label: "Vérification des alertes actives…",     duration: 500 },
+  { label: "Synthèse de la réponse…",               duration: 400 },
+];
+
+function ThinkingBubble({ step }: { step: string }) {
+  return (
+    <div className="flex justify-start">
+      <div className="max-w-[85%] rounded-2xl px-4 py-3 text-sm border border-border/70 bg-background text-muted-foreground shadow-sm flex items-center gap-2">
+        <span className="flex gap-[3px] items-end h-4">
+          <span className="w-1 h-1 rounded-full bg-orange-400 animate-bounce [animation-delay:0ms]" />
+          <span className="w-1 h-1.5 rounded-full bg-orange-400 animate-bounce [animation-delay:150ms]" />
+          <span className="w-1 h-1 rounded-full bg-orange-400 animate-bounce [animation-delay:300ms]" />
+        </span>
+        <span className="text-xs italic">{step}</span>
+      </div>
+    </div>
+  );
+}
+
+// ─── Typewriter ───────────────────────────────────────────────────────────────
+
+function TypewriterText({
+  text,
+  active,
+  onDone,
+  speed = 16,
+}: {
+  text: string;
+  active: boolean;
+  onDone?: () => void;
+  speed?: number;
+}) {
+  const [displayed, setDisplayed] = useState(active ? "" : text);
+
+  useEffect(() => {
+    if (!active) { setDisplayed(text); return; }
+    setDisplayed("");
+    let i = 0;
+    const interval = setInterval(() => {
+      i++;
+      setDisplayed(text.slice(0, i));
+      if (i >= text.length) {
+        clearInterval(interval);
+        onDone?.();
+      }
+    }, speed);
+    return () => clearInterval(interval);
+  }, [text, active, speed, onDone]);
+
+  return <span>{displayed}{active && displayed.length < text.length && <span className="inline-block w-[2px] h-[1em] bg-current align-middle ml-[1px] animate-pulse" />}</span>;
+}
+
 interface MelissaMessage extends ChatMessage {
   id: string;
   timestamp: Date;
@@ -21,11 +79,11 @@ function isMelissaUrgency(value: unknown): value is MelissaMessage["urgency"] {
 }
 
 const QUICK_QUESTIONS = [
-  "Resume-moi les stocks",
-  "Quels menus sont prets cette semaine ?",
+  "Résume-moi les stocks",
+  "Quels menus sont prêts cette semaine ?",
   "Quelles alertes dois-je traiter ?",
-  "Comment ameliorer la prediction ?",
-  "Quelle meteo est prevue ?",
+  "Comment améliorer la prédiction ?",
+  "Quelle météo est prévue ?",
 ];
 
 const URGENCY_COLORS: Record<string, string> = {
@@ -45,6 +103,8 @@ const URGENCY_LABELS: Record<string, string> = {
 export function MelissaAssistant() {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loadingStep, setLoadingStep] = useState("");
+  const [typingMessageId, setTypingMessageId] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<MelissaMessage[]>([
     {
@@ -58,6 +118,7 @@ export function MelissaAssistant() {
   const [isHealthy, setIsHealthy] = useState(false);
   const [provider, setProvider] = useState<string>("unknown");
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const bottomRef = useRef<HTMLDivElement | null>(null);
 
   // Vérifier la santé de Melissa au démarrage
   useEffect(() => {
@@ -69,10 +130,8 @@ export function MelissaAssistant() {
 
   // Auto-scroll vers le dernier message
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
-  }, [messages, open]);
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, loading, open]);
 
   const sendQuestion = async (question: string) => {
     const trimmed = question.trim();
@@ -114,15 +173,38 @@ export function MelissaAssistant() {
           content: m.content,
         }));
 
-      // Appeler Melissa
+      // Lancer les étapes de chargement en parallèle de l'appel API
+      const startedAt = Date.now();
+      setLoadingStep(LOADING_STEPS[0].label);
+
+      const stepTimers: ReturnType<typeof setTimeout>[] = [];
+      let cumulativeDelay = 0;
+      for (let i = 1; i < LOADING_STEPS.length; i++) {
+        cumulativeDelay += LOADING_STEPS[i - 1].duration;
+        const label = LOADING_STEPS[i].label;
+        const delay = cumulativeDelay;
+        stepTimers.push(setTimeout(() => setLoadingStep(label), delay));
+      }
+
+      const totalDuration = LOADING_STEPS.reduce((sum, s) => sum + s.duration, 0);
+
       const response = await askMelissaApi({
         question: trimmed,
         conversation_history: conversationHistory,
       });
 
-      // Ajouter la réponse de Melissa
+      // Attendre la fin des étapes si l'API a répondu trop vite
+      const elapsed = Date.now() - startedAt;
+      if (elapsed < totalDuration) {
+        await new Promise((r) => setTimeout(r, totalDuration - elapsed));
+      }
+      stepTimers.forEach(clearTimeout);
+      setLoadingStep("");
+
+      // Ajouter la réponse de Melissa et déclencher le typewriter
+      const msgId = `assistant-${Date.now()}`;
       const assistantMessage: MelissaMessage = {
-        id: `assistant-${Date.now()}`,
+        id: msgId,
         role: "assistant",
         content: response.response,
         timestamp: new Date(),
@@ -130,9 +212,12 @@ export function MelissaAssistant() {
         nextActions: response.next_actions,
       };
 
+      setLoading(false);
       setMessages((prev) => [...prev, assistantMessage]);
+      setTypingMessageId(msgId);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : "Erreur inconnue";
+      setLoadingStep("");
       setMessages((prev) => [
         ...prev,
         {
@@ -142,13 +227,13 @@ export function MelissaAssistant() {
           timestamp: new Date(),
         },
       ]);
-    } finally {
       setLoading(false);
     }
   };
 
   const renderMessage = (message: MelissaMessage) => {
     const isUser = message.role === "user";
+    const isTyping = message.id === typingMessageId;
 
     return (
       <div
@@ -163,7 +248,11 @@ export function MelissaAssistant() {
           }`}
           style={{ whiteSpace: "pre-wrap" }}
         >
-          <div>{message.content}</div>
+          <TypewriterText
+            text={message.content}
+            active={isTyping}
+            onDone={() => setTypingMessageId(null)}
+          />
 
           {message.urgency && (
             <div className={`inline-flex rounded-full px-3 py-1 text-xs font-medium ${URGENCY_COLORS[message.urgency]}`}>
@@ -239,6 +328,8 @@ export function MelissaAssistant() {
             <ScrollArea className="h-[420px]">
               <div ref={scrollRef} className="space-y-3 p-4">
                 {messages.map(renderMessage)}
+                {loading && loadingStep && <ThinkingBubble step={loadingStep} />}
+                <div ref={bottomRef} />
               </div>
             </ScrollArea>
 

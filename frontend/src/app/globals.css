@@ -9,7 +9,7 @@
 @theme inline {
   /* --- Fonts --- */
   --font-sans: var(--font-plus-jakarta), "Avenir Next", "Segoe UI", sans-serif;
-  --font-heading: var(--font-space-grotesk), var(--font-plus-jakarta), "Avenir Next", sans-serif;
+  --font-heading: var(--font-bricolage), var(--font-plus-jakarta), "Avenir Next", sans-serif;
   --font-mono: ui-monospace, monospace;
 
   /* --- Colors (mapped from CSS vars) --- */
@@ -225,4 +225,63 @@
   a, button, input, select, textarea {
     transition: all 200ms ease-in-out;
   }
+}
+
+/* ============================================
+   Animations
+   ============================================ */
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slide-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fade-in-up 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-fade-in {
+  animation: fade-in 0.3s ease-out both;
+}
+
+.animate-slide-in-left {
+  animation: slide-in-left 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.stagger-1 { animation-delay: 60ms; }
+.stagger-2 { animation-delay: 120ms; }
+.stagger-3 { animation-delay: 180ms; }
+.stagger-4 { animation-delay: 240ms; }
+.stagger-5 { animation-delay: 300ms; }
+.stagger-6 { animation-delay: 360ms; }
+.stagger-7 { animation-delay: 420ms; }
+
+/* Card hover lift */
+.card-lift {
+  transition: box-shadow 220ms ease, transform 220ms ease;
+}
+.card-lift:hover {
+  box-shadow: 0 8px 24px -4px rgb(0 0 0 / 0.08), 0 2px 8px -2px rgb(0 0 0 / 0.04);
+  transform: translateY(-1px);
 }

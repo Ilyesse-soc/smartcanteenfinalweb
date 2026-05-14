@@ -77,12 +77,12 @@ function planTone(plan: MenuStockPlan) {
 }
 
 function planLabel(plan: MenuStockPlan) {
-  if (plan.is_ready) return "Pret";
+  if (plan.is_ready) return "Prêt";
   if (plan.recipe_ulid && plan.recipe_items_count === 0) return "Recette vide";
   if (plan.issues.some((issue) => issue.includes("incoherent") || issue.includes("differente"))) {
-    return "Incoherent";
+    return "Incohérent";
   }
-  return "A completer";
+  return "À compléter";
 }
 
 export default function StocksPage() {
@@ -138,32 +138,56 @@ export default function StocksPage() {
     }
 
     try {
-      const [stocksData, productsData, recipesData, plansData] = await Promise.all([
+      const [stocksResult, productsResult, recipesResult, plansResult] = await Promise.allSettled([
         getStocksSummaryApi(5),
         listInventoryProductsApi(),
         listInventoryRecipesApi(),
         listMenuStockPlansApi(10),
       ]);
 
-      setSummary(stocksData);
-      setProducts(productsData);
-      setProductDrafts(
-        Object.fromEntries(
-          productsData.map((product) => [
-            product.ulid,
-            {
-              name: product.name,
-              unit: product.unit,
-              current_stock: String(product.current_stock),
-              warning_threshold: String(product.warning_threshold),
-              critical_threshold: String(product.critical_threshold),
-            },
-          ]),
-        ),
+      if (stocksResult.status === "fulfilled") {
+        setSummary(stocksResult.value);
+      }
+
+      if (productsResult.status === "fulfilled") {
+        const productsData = productsResult.value;
+        setProducts(productsData);
+        setProductDrafts(
+          Object.fromEntries(
+            productsData.map((product) => [
+              product.ulid,
+              {
+                name: product.name,
+                unit: product.unit,
+                current_stock: String(product.current_stock),
+                warning_threshold: String(product.warning_threshold),
+                critical_threshold: String(product.critical_threshold),
+              },
+            ]),
+          ),
+        );
+      }
+
+      if (recipesResult.status === "fulfilled") {
+        setRecipes(recipesResult.value);
+      }
+
+      if (plansResult.status === "fulfilled") {
+        setPlans(plansResult.value);
+      }
+
+      // N'afficher une erreur globale que si toutes les APIs inventory échouent
+      const inventoryFailed = [productsResult, recipesResult, plansResult].every(
+        (r) => r.status === "rejected",
       );
-      setRecipes(recipesData);
-      setPlans(plansData);
-      setError(null);
+      if (inventoryFailed) {
+        const firstError = [productsResult, recipesResult, plansResult].find(
+          (r): r is PromiseRejectedResult => r.status === "rejected",
+        );
+        setError(extractApiError(firstError?.reason).message);
+      } else {
+        setError(null);
+      }
     } catch (loadError: unknown) {
       setError(extractApiError(loadError).message);
     } finally {
@@ -186,9 +210,9 @@ export default function StocksPage() {
     showAlertToast({
       id: "stocks-critical-summary",
       level: "critical",
-      title: `${criticalItems.length} stock(s) critique(s) detecte(s)`,
-      message: `Le calcul a detecte un risque sur ${productsLabel}${criticalItems.length > 3 ? "..." : ""}. Le stock restant passe sous le seuil critique.`,
-      actionLabel: "Verifier les produits concernes, corriger les portions prevues ou reapprovisionner le stock reel.",
+      title: `${criticalItems.length} stock(s) critique(s) détecté(s)`,
+      message: `Le calcul a détecté un risque sur ${productsLabel}${criticalItems.length > 3 ? "..." : ""}. Le stock restant passe sous le seuil critique.`,
+      actionLabel: "Vérifier les produits concernés, corriger les portions prévues ou réapprovisionner le stock réel.",
       duration: 10000,
     });
   }, [criticalItems]);
@@ -198,9 +222,9 @@ export default function StocksPage() {
     showAlertToast({
       id: "stocks-plan-issues",
       level: "warning",
-      title: `${planIssuesCount} plan(s) a completer`,
-      message: "Certains menus ont une recette vide, une recette manquante ou des portions non renseignees. Le calcul stock reste partiel tant que ces points ne sont pas corriges.",
-      actionLabel: "Associer la bonne recette a chaque menu, ajouter les ingredients exacts et renseigner les portions prevues.",
+      title: `${planIssuesCount} plan(s) à compléter`,
+      message: "Certains menus ont une recette vide, une recette manquante ou des portions non renseignées. Le calcul stock reste partiel tant que ces points ne sont pas corrigés.",
+      actionLabel: "Associer la bonne recette à chaque menu, ajouter les ingrédients exacts et renseigner les portions prévues.",
       duration: 10000,
     });
   }, [planIssuesCount]);
@@ -227,8 +251,8 @@ export default function StocksPage() {
       showAlertToast({
         level: "warning",
         title: "Produit incomplet",
-        message: "Le produit ne peut pas etre enregistre sans nom ni unite.",
-        actionLabel: "Renseigner le nom du produit et une unite simple comme kg, L ou u.",
+        message: "Le produit ne peut pas être enregistré sans nom ni unité.",
+        actionLabel: "Renseigner le nom du produit et une unité simple comme kg, L ou u.",
       });
       return;
     }
@@ -237,9 +261,9 @@ export default function StocksPage() {
     if (criticalThreshold > warningThreshold) {
       showAlertToast({
         level: "warning",
-        title: "Seuils incoherents",
-        message: "Le seuil critique ne peut pas etre superieur au seuil d'alerte.",
-        actionLabel: "Definir un seuil critique plus bas que le seuil d'alerte.",
+        title: "Seuils incohérents",
+        message: "Le seuil critique ne peut pas être supérieur au seuil d'alerte.",
+        actionLabel: "Définir un seuil critique plus bas que le seuil d'alerte.",
       });
       return;
     }
@@ -256,17 +280,17 @@ export default function StocksPage() {
       setProductForm(EMPTY_PRODUCT_FORM);
       showAlertToast({
         level: "success",
-        title: "Produit cree",
-        message: "Le produit a ete ajoute au catalogue des stocks.",
-        actionLabel: "Verifier maintenant ses seuils et l'utiliser dans une recette si besoin.",
+        title: "Produit créé",
+        message: "Le produit a été ajouté au catalogue des stocks.",
+        actionLabel: "Vérifier maintenant ses seuils et l'utiliser dans une recette si besoin.",
       });
       await loadAll(true);
     } catch (submitError: unknown) {
       showAlertToast({
         level: "critical",
-        title: "Creation du produit impossible",
+        title: "Création du produit impossible",
         message: extractApiError(submitError).message,
-        actionLabel: "Verifier les champs du produit et corriger les donnees avant de reessayer.",
+        actionLabel: "Vérifier les champs du produit et corriger les données avant de réessayer.",
       });
     } finally {
       setSubmittingProduct(false);
@@ -279,8 +303,8 @@ export default function StocksPage() {
       showAlertToast({
         level: "warning",
         title: "Produit incomplet",
-        message: "La modification d'un produit exige un nom et une unite valides.",
-        actionLabel: "Completer le nom et l'unite avant d'enregistrer.",
+        message: "La modification d'un produit exige un nom et une unité valides.",
+        actionLabel: "Compléter le nom et l'unité avant d'enregistrer.",
       });
       return;
     }
@@ -300,17 +324,17 @@ export default function StocksPage() {
       showAlertToast({
         level: "warning",
         title: "Valeurs invalides",
-        message: "Le stock reel et les seuils doivent etre des nombres positifs.",
-        actionLabel: "Verifier les trois champs numeriques puis enregistrer a nouveau.",
+        message: "Le stock réel et les seuils doivent être des nombres positifs.",
+        actionLabel: "Vérifier les trois champs numériques puis enregistrer à nouveau.",
       });
       return;
     }
     if (criticalThreshold > warningThreshold) {
       showAlertToast({
         level: "warning",
-        title: "Seuils incoherents",
-        message: "Le seuil critique doit etre inferieur ou egal au seuil d'alerte.",
-        actionLabel: "Ajuster les seuils pour refleter un vrai niveau d'urgence.",
+        title: "Seuils incohérents",
+        message: "Le seuil critique doit être inférieur ou égal au seuil d'alerte.",
+        actionLabel: "Ajuster les seuils pour refléter un vrai niveau d'urgence.",
       });
       return;
     }
@@ -338,16 +362,16 @@ export default function StocksPage() {
       await loadAll(true);
       showAlertToast({
         level: "success",
-        title: "Produit mis a jour",
-        message: "Le produit et ses seuils ont ete enregistres.",
-        actionLabel: "Controle maintenant la projection des stocks pour verifier l'impact.",
+        title: "Produit mis à jour",
+        message: "Le produit et ses seuils ont été enregistrés.",
+        actionLabel: "Contrôle maintenant la projection des stocks pour vérifier l'impact.",
       });
     } catch (updateError: unknown) {
       showAlertToast({
         level: "critical",
         title: "Modification impossible",
         message: extractApiError(updateError).message,
-        actionLabel: "Verifier les donnees du produit puis reessayer.",
+        actionLabel: "Vérifier les données du produit puis réessayer.",
       });
     } finally {
       setUpdatingProductUlid(null);
@@ -364,14 +388,14 @@ export default function StocksPage() {
       await loadAll(true);
       showAlertToast({
         level: "success",
-        title: "Produit supprime",
-        message: "Le produit a ete retire du catalogue.",
-        actionLabel: "Verifier qu'aucune recette ne depend encore de ce produit.",
+        title: "Produit supprimé",
+        message: "Le produit a été retiré du catalogue.",
+        actionLabel: "Vérifier qu'aucune recette ne dépend encore de ce produit.",
       });
     } catch (deleteError: unknown) {
       showAlertToast({
         level: "critical",
-        title: "Suppression refusee",
+        title: "Suppression refusée",
         message: extractApiError(deleteError).message,
         actionLabel: "Retirer d'abord le produit des recettes ou corriger l'usage en base.",
       });
@@ -384,8 +408,8 @@ export default function StocksPage() {
     if (!recipeName.trim()) {
       showAlertToast({
         level: "warning",
-        title: "Recette incomplete",
-        message: "Une recette ne peut pas etre enregistree sans nom.",
+        title: "Recette incomplète",
+        message: "Une recette ne peut pas être enregistrée sans nom.",
         actionLabel: "Renseigner le nom de la recette avant de continuer.",
       });
       return;
@@ -402,8 +426,8 @@ export default function StocksPage() {
       showAlertToast({
         level: "warning",
         title: "Recette vide",
-        message: "La recette n'a aucun ingredient exploitable pour le calcul de stock.",
-        actionLabel: "Ajouter au moins un ingredient avec une quantite par portion.",
+        message: "La recette n'a aucun ingrédient exploitable pour le calcul de stock.",
+        actionLabel: "Ajouter au moins un ingrédient avec une quantité par portion.",
       });
       return;
     }
@@ -418,8 +442,8 @@ export default function StocksPage() {
         await replaceInventoryRecipeItemsApi(selectedRecipe.ulid, sanitizedItems);
         showAlertToast({
           level: "success",
-          title: "Recette mise a jour",
-          message: "Les ingredients et informations de la recette ont ete enregistres.",
+          title: "Recette mise à jour",
+          message: "Les ingrédients et informations de la recette ont été enregistrés.",
           actionLabel: "Associer maintenant cette recette aux bons menus si besoin.",
         });
       } else {
@@ -431,9 +455,9 @@ export default function StocksPage() {
         setSelectedRecipeUlid(created.ulid);
         showAlertToast({
           level: "success",
-          title: "Recette creee",
+          title: "Recette créée",
           message: "La recette est maintenant disponible pour les menus.",
-          actionLabel: "Ajouter des ingredients ou lier la recette a un menu de production.",
+          actionLabel: "Ajouter des ingrédients ou lier la recette à un menu de production.",
         });
       }
       await loadAll(true);
@@ -442,7 +466,7 @@ export default function StocksPage() {
         level: "critical",
         title: "Enregistrement de la recette impossible",
         message: extractApiError(saveError).message,
-        actionLabel: "Verifier les ingredients, le code plat et les produits selectionnes.",
+        actionLabel: "Vérifier les ingrédients, le code plat et les produits sélectionnés.",
       });
     } finally {
       setSavingRecipe(false);
@@ -453,9 +477,9 @@ export default function StocksPage() {
     if (!selectedRecipe) {
       showAlertToast({
         level: "warning",
-        title: "Aucune recette selectionnee",
-        message: "La suppression ne peut pas etre lancee sans recette active.",
-        actionLabel: "Selectionner d'abord une recette dans la liste.",
+        title: "Aucune recette sélectionnée",
+        message: "La suppression ne peut pas être lancée sans recette active.",
+        actionLabel: "Sélectionner d'abord une recette dans la liste.",
       });
       return;
     }
@@ -470,16 +494,16 @@ export default function StocksPage() {
       await loadAll(true);
       showAlertToast({
         level: "success",
-        title: "Recette supprimee",
-        message: "La recette a ete retiree et detachee des menus qui l'utilisaient.",
-        actionLabel: "Verifier les menus concernes pour reassocier une recette correcte.",
+        title: "Recette supprimée",
+        message: "La recette a été retirée et détachée des menus qui l'utilisaient.",
+        actionLabel: "Vérifier les menus concernés pour réassocier une recette correcte.",
       });
     } catch (deleteError: unknown) {
       showAlertToast({
         level: "critical",
         title: "Suppression de la recette impossible",
         message: extractApiError(deleteError).message,
-        actionLabel: "Verifier les dependances de la recette puis reessayer.",
+        actionLabel: "Vérifier les dépendances de la recette puis réessayer.",
       });
     } finally {
       setDeletingRecipeUlid(null);
@@ -491,8 +515,8 @@ export default function StocksPage() {
       showAlertToast({
         level: "warning",
         title: "Portions invalides",
-        message: "Les portions prevues doivent etre un entier positif.",
-        actionLabel: "Saisir une valeur comme 120, 250 ou laisser vide si le menu n'est pas encore planifie.",
+        message: "Les portions prévues doivent être un entier positif.",
+        actionLabel: "Saisir une valeur comme 120, 250 ou laisser vide si le menu n'est pas encore planifié.",
       });
       return;
     }
@@ -506,16 +530,16 @@ export default function StocksPage() {
       await loadAll(true);
       showAlertToast({
         level: "success",
-        title: "Plan de production mis a jour",
-        message: "Le menu a bien ete mis a jour avec sa recette et ses portions prevues.",
-        actionLabel: "Verifier le statut du menu et la projection des stocks.",
+        title: "Plan de production mis à jour",
+        message: "Le menu a bien été mis à jour avec sa recette et ses portions prévues.",
+        actionLabel: "Vérifier le statut du menu et la projection des stocks.",
       });
     } catch (planError: unknown) {
       showAlertToast({
         level: "critical",
-        title: "Mise a jour du plan impossible",
+        title: "Mise à jour du plan impossible",
         message: extractApiError(planError).message,
-        actionLabel: "Associer une recette coherente avec le menu et renseigner des portions valides.",
+        actionLabel: "Associer une recette cohérente avec le menu et renseigner des portions valides.",
       });
     } finally {
       setSavingPlanUlid(null);
@@ -535,8 +559,8 @@ export default function StocksPage() {
               <div>
                 <h2 className="text-xl font-semibold text-foreground">Stocks 100% data-driven</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Le calcul utilise uniquement les produits, les recettes, les ingredients par portion
-                  et les portions prevues en base.
+                  Le calcul utilise uniquement les produits, les recettes, les ingrédients par portion
+                  et les portions prévues en base.
                 </p>
               </div>
             </div>
@@ -557,7 +581,7 @@ export default function StocksPage() {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">Produits critiques</CardTitle>
-              <CardDescription>Reste estime sous le seuil critique</CardDescription>
+              <CardDescription>Reste estimé sous le seuil critique</CardDescription>
             </CardHeader>
             <CardContent>
                 <p className="text-3xl font-semibold text-foreground">{summary?.critical_count ?? "--"}</p>
@@ -565,8 +589,8 @@ export default function StocksPage() {
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Recettes configurees</CardTitle>
-              <CardDescription>Recettes avec ingredients en base</CardDescription>
+              <CardTitle className="text-base">Recettes configurées</CardTitle>
+              <CardDescription>Recettes avec ingrédients en base</CardDescription>
             </CardHeader>
             <CardContent>
               <p className="text-3xl font-semibold text-foreground">{configuredRecipesCount}</p>
@@ -574,8 +598,8 @@ export default function StocksPage() {
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Menus planifies</CardTitle>
-              <CardDescription>Menus avec portions prevues</CardDescription>
+              <CardTitle className="text-base">Menus planifiés</CardTitle>
+              <CardDescription>Menus avec portions prévues</CardDescription>
             </CardHeader>
             <CardContent>
               <p className="text-3xl font-semibold text-foreground">{readyPlansCount}</p>
@@ -586,7 +610,7 @@ export default function StocksPage() {
         {planIssuesCount > 0 && (
           <Card className="border-amber-200 bg-amber-50">
             <CardContent className="p-4 text-sm text-amber-900">
-              {planIssuesCount} element(s) a completer ou a corriger avant d&apos;avoir un calcul stock totalement fiable.
+              {planIssuesCount} élément(s) à compléter ou à corriger avant d&apos;avoir un calcul stock totalement fiable.
             </CardContent>
           </Card>
         )}
@@ -602,7 +626,7 @@ export default function StocksPage() {
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">Projection des stocks</CardTitle>
-                <CardDescription>Resultat du calcul a partir des menus, recettes et niveaux reels.</CardDescription>
+                <CardDescription>Résultat du calcul à partir des menus, recettes et niveaux réels.</CardDescription>
               </CardHeader>
               <CardContent className="p-0">
                 <Table>
@@ -641,7 +665,7 @@ export default function StocksPage() {
                     <Plus className="size-5 text-primary" />
                     Produits
                   </CardTitle>
-                  <CardDescription>Catalogue des produits et niveaux reels de stock.</CardDescription>
+                  <CardDescription>Catalogue des produits et niveaux réels de stock.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="grid gap-3">
@@ -652,12 +676,12 @@ export default function StocksPage() {
                     />
                     <div className="grid grid-cols-2 gap-3">
                       <Input
-                        placeholder="Unite (kg, L, u.)"
+                        placeholder="Unité (kg, L, u.)"
                         value={productForm.unit}
                         onChange={(e) => setProductForm((prev) => ({ ...prev, unit: e.target.value }))}
                       />
                       <Input
-                        placeholder="Stock reel"
+                        placeholder="Stock réel"
                         value={productForm.current_stock}
                         onChange={(e) => setProductForm((prev) => ({ ...prev, current_stock: e.target.value }))}
                       />
@@ -822,37 +846,27 @@ export default function StocksPage() {
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2 text-base">
                     <Settings2 className="size-5 text-primary" />
-                    Recettes et ingredients
+                    Recettes et ingrédients
                   </CardTitle>
-                  <CardDescription>Chaque recette definit les quantites exactes par portion.</CardDescription>
+                  <CardDescription>Cliquez sur une recette pour la modifier, ou créez-en une nouvelle.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="grid gap-3 md:grid-cols-[1fr_1fr]">
-                    <select
-                      className="h-10 rounded-lg border border-input bg-background px-3 text-sm"
-                      value={selectedRecipeUlid}
-                      onChange={(e) => setSelectedRecipeUlid(e.target.value)}
-                    >
-                      <option value="">Nouvelle recette</option>
-                      {recipes.map((recipe) => (
-                        <option key={recipe.ulid} value={recipe.ulid}>
-                          {recipe.name}
-                        </option>
-                      ))}
-                    </select>
-                    <Input
-                      placeholder="Nom de la recette"
-                      value={recipeName}
-                      onChange={(e) => setRecipeName(e.target.value)}
-                    />
-                  </div>
-                  <Input
-                    placeholder="Code plat (optionnel)"
-                    value={recipeCodePlat}
-                    onChange={(e) => setRecipeCodePlat(e.target.value)}
-                  />
-
+                  {/* Éditeur de recette */}
                   <div className="space-y-3">
+                    <div className="grid gap-3 md:grid-cols-2">
+                      <Input
+                        placeholder="Nom de la recette"
+                        value={recipeName}
+                        onChange={(e) => setRecipeName(e.target.value)}
+                      />
+                      <Input
+                        placeholder="Code plat (optionnel)"
+                        value={recipeCodePlat}
+                        onChange={(e) => setRecipeCodePlat(e.target.value)}
+                      />
+                    </div>
+
+                    <div className="space-y-3">
                     {recipeDraftItems.map((item, index) => (
                       <div key={index} className="grid gap-3 md:grid-cols-[1fr_180px_auto]">
                         <select
@@ -874,7 +888,7 @@ export default function StocksPage() {
                           ))}
                         </select>
                         <Input
-                          placeholder="Quantite / portion"
+                          placeholder="Quantité / portion"
                           value={item.quantity_per_serving}
                           onChange={(e) =>
                             setRecipeDraftItems((prev) =>
@@ -903,7 +917,7 @@ export default function StocksPage() {
                         setRecipeDraftItems((prev) => [...prev, { product_ulid: "", quantity_per_serving: "" }])
                       }
                     >
-                      Ajouter un ingredient
+                      Ajouter un ingrédient
                     </Button>
                     <Button className="gap-2" disabled={savingRecipe} onClick={() => void handleSaveRecipe()}>
                       {savingRecipe ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
@@ -921,15 +935,57 @@ export default function StocksPage() {
                       </Button>
                     )}
                   </div>
+                  </div>
+
+                  {/* Liste visuelle des recettes */}
+                  <div className="border-t border-border/40 pt-4 space-y-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedRecipeUlid("")}
+                      className={`w-full flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left text-sm transition-all duration-150 ${
+                        selectedRecipeUlid === ""
+                          ? "border-primary bg-primary/8 text-primary font-semibold"
+                          : "border-border/50 bg-muted/30 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                      }`}
+                    >
+                      <Plus className="size-4 shrink-0" />
+                      <span>Nouvelle recette</span>
+                    </button>
+                    {recipes.map((recipe) => (
+                      <button
+                        key={recipe.ulid}
+                        type="button"
+                        onClick={() => setSelectedRecipeUlid(recipe.ulid)}
+                        className={`w-full flex items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-left text-sm transition-all duration-150 ${
+                          selectedRecipeUlid === recipe.ulid
+                            ? "border-primary bg-primary/8 text-foreground"
+                            : "border-border/50 bg-muted/30 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className={`truncate font-medium ${selectedRecipeUlid === recipe.ulid ? "text-foreground" : ""}`}>{recipe.name}</p>
+                          <p className="text-[11px] text-muted-foreground mt-0.5">
+                            {recipe.items.length} ingrédient{recipe.items.length !== 1 ? "s" : ""}
+                          </p>
+                        </div>
+                        {recipe.code_plat && (
+                          <Badge variant="outline" className="text-[10px] shrink-0">{recipe.code_plat}</Badge>
+                        )}
+                      </button>
+                    ))}
+                    {recipes.length === 0 && (
+                      <p className="text-xs text-muted-foreground text-center py-4">Aucune recette créée</p>
+                    )}
+                  </div>
                 </CardContent>
               </Card>
             </section>
 
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Menus et portions prevues</CardTitle>
+                <CardTitle className="text-base">Menus et portions prévues</CardTitle>
                 <CardDescription>
-                  Ces portions pilotent directement le calcul des besoins ingredients.
+                  Ces portions pilotent directement le calcul des besoins ingrédients.
                 </CardDescription>
               </CardHeader>
               <CardContent className="p-0">
@@ -940,7 +996,7 @@ export default function StocksPage() {
                       <TableHead>Secteur</TableHead>
                       <TableHead>Menu</TableHead>
                       <TableHead>Recette</TableHead>
-                      <TableHead>Portions prevues</TableHead>
+                      <TableHead>Portions prévues</TableHead>
                       <TableHead>Action</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -981,7 +1037,7 @@ export default function StocksPage() {
                                   level: "warning",
                                   title: "Portions invalides",
                                   message: "La valeur saisie n'est pas conforme pour un plan de production.",
-                                  actionLabel: "Saisir un entier positif ou vider le champ si le menu n'est pas encore planifie.",
+                                  actionLabel: "Saisir un entier positif ou vider le champ si le menu n'est pas encore planifié.",
                                 });
                                 e.target.value = plan.planned_servings !== null ? String(plan.planned_servings) : "";
                                 return;

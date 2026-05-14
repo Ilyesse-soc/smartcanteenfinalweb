@@ -98,10 +98,10 @@ function inferNutrition(menu: Menu): NutritionInfo {
   if (text.includes("riz") || text.includes("pates") || text.includes("pâtes") || text.includes("gratin")) {
     add({ calories: 70, carbs: 12, fibers: -1 });
   }
-  if (text.includes("salade") || text.includes("legume") || text.includes("légume") || text.includes("soupe")) {
+  if (text.includes("salade") || text.includes("légume") || text.includes("soupe")) {
     add({ calories: -30, fibers: 2 });
   }
-  if (text.includes("frites") || text.includes("beurre") || text.includes("creme") || text.includes("crème")) {
+  if (text.includes("frites") || text.includes("beurre") || text.includes("crème")) {
     add({ calories: 110, salt: 0.2 });
   }
   if (menu.dessert) {
@@ -112,10 +112,10 @@ function inferNutrition(menu: Menu): NutritionInfo {
   }
 
   const tags = [];
-  if (proteins >= 30) tags.push("Riche en proteines");
+  if (proteins >= 30) tags.push("Riche en protéines");
   if (fibers >= 8) tags.push("Source de fibres");
-  if (salt <= 1.9) tags.push("Sel maitrise");
-  if (calories <= 650) tags.push("Equilibre");
+  if (salt <= 1.9) tags.push("Sel maîtrisé");
+  if (calories <= 650) tags.push("Équilibré");
 
   return {
     calories: Math.round(calories),
@@ -140,9 +140,9 @@ function deriveAvailability(menu?: Menu): AvailabilityInfo {
   if (menu.predicted_participation === null || menu.predicted_waste === null) {
     return {
       percentage: 74,
-      label: "Service prepare",
+      label: "Service préparé",
       toneClassName: "bg-sky-500/10 text-sky-700",
-      detail: "Disponibilite estimee a partir du menu en attendant la prediction.",
+      detail: "Disponibilité estimée à partir du menu en attendant la prédiction.",
     };
   }
 
@@ -163,7 +163,7 @@ function deriveAvailability(menu?: Menu): AvailabilityInfo {
   if (percentage >= 45) {
     return {
       percentage,
-      label: "Tension moderee",
+      label: "Tension modérée",
       toneClassName: "bg-amber-500/10 text-amber-700",
       detail: "Affluence attendue plus forte, surveiller le stock en ligne.",
     };
@@ -173,7 +173,7 @@ function deriveAvailability(menu?: Menu): AvailabilityInfo {
     percentage,
     label: "Forte demande",
     toneClassName: "bg-rose-500/10 text-rose-700",
-    detail: "Risque de rupture plus eleve si l'affluence depasse la prevision.",
+    detail: "Risque de rupture plus élevé si l'affluence dépasse la prédiction.",
   };
 }
 
@@ -280,7 +280,7 @@ export default function DisplayPage() {
         setLastUpdated(new Date());
       } catch (error) {
         if (cancelled) return;
-        setLoadError(error instanceof Error ? error.message : "Impossible de charger l'ecran cantine.");
+        setLoadError(error instanceof Error ? error.message : "Impossible de charger l'écran cantine.");
       } finally {
         if (cancelled) return;
         setLoading(false);
@@ -309,22 +309,22 @@ export default function DisplayPage() {
 
   return (
     <>
-      <Topbar title="Ecran cantine" breadcrumb={[{ label: "Dashboard", href: "/" }]} />
+      <Topbar title="Écran cantine" breadcrumb={[{ label: "Dashboard", href: "/" }]} />
       <main className="min-w-0 space-y-6 p-6">
         <Card className="border border-border/80 bg-gradient-to-br from-emerald-500/[0.08] via-background to-sky-500/[0.07] shadow-sm">
           <CardContent className="p-6">
             <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
               <div className="space-y-3">
                 <Badge className="bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/10">
-                  Affichage temps reel
+                  Affichage temps réel
                 </Badge>
                 <div>
                   <h2 className="text-2xl font-semibold text-foreground">
                     Service du {format(now, "EEEE d MMMM yyyy", { locale: fr })}
                   </h2>
                   <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-                    Menus du jour, disponibilites estimees, nutrition et meteo de la semaine
-                    sont rafraichis automatiquement pour l&apos;ecran de la cantine.
+                    Menus du jour, disponibilités estimées, nutrition et météo de la semaine
+                    sont rafraîchis automatiquement pour l&apos;écran de la cantine.
                   </p>
                 </div>
               </div>
@@ -352,33 +352,33 @@ export default function DisplayPage() {
               <div className="rounded-2xl border border-border/70 bg-background/75 p-4">
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <UtensilsCrossed className="size-4" />
-                  Menus publies aujourd&apos;hui
+                  Menus publiés aujourd&apos;hui
                 </div>
                 <p className="mt-3 text-3xl font-semibold text-foreground">{menusPublished}/3</p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {menusPublished === 3 ? "Tous les secteurs sont affiches." : "Des secteurs restent a completer."}
+                  {menusPublished === 3 ? "Tous les secteurs sont affichés." : "Des secteurs restent à compléter."}
                 </p>
               </div>
               <div className="rounded-2xl border border-border/70 bg-background/75 p-4">
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <CloudSun className="size-4" />
-                  Meteo du jour
+                  Météo du jour
                 </div>
                 <p className="mt-3 text-3xl font-semibold text-foreground">{Math.round(todayWeather.temperature)}°C</p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {todayWeatherFallback ? "Valeurs de secours affichees." : "Conditions du site mises a jour automatiquement."}
+                  {todayWeatherFallback ? "Valeurs de secours affichées." : "Conditions du site mises à jour automatiquement."}
                 </p>
               </div>
               <div className="rounded-2xl border border-border/70 bg-background/75 p-4">
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Activity className="size-4" />
-                  Derniere synchro
+                  Dernière synchro
                 </div>
                 <p className="mt-3 text-3xl font-semibold text-foreground">
                   {lastUpdated ? format(lastUpdated, "HH:mm:ss") : "--:--:--"}
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Rafraichissement automatique toutes les 60 secondes.
+                  Rafraîchissement automatique toutes les 60 secondes.
                 </p>
               </div>
             </div>
@@ -401,14 +401,14 @@ export default function DisplayPage() {
                 Menus du jour par secteur
               </CardTitle>
               <CardDescription>
-                Disponibilite estimee et profil nutritionnel du service en cours.
+                Disponibilité estimée et profil nutritionnel du service en cours.
               </CardDescription>
             </CardHeader>
             <CardContent>
               {loading ? (
                 <div className="flex min-h-64 items-center justify-center gap-2 text-sm text-muted-foreground">
                   <Loader2 className="size-4 animate-spin" />
-                  Chargement de l&apos;ecran cantine...
+                  Chargement de l&apos;écran cantine...
                 </div>
               ) : (
                 <div className="grid gap-4 lg:grid-cols-3">
@@ -437,14 +437,14 @@ export default function DisplayPage() {
                         </div>
 
                         <div className="mt-4 space-y-2 text-sm text-muted-foreground">
-                          <p><span className="font-medium text-foreground">Entree:</span> {menu?.entree ?? "Non renseignee"}</p>
-                          <p><span className="font-medium text-foreground">Dessert:</span> {menu?.dessert ?? "Non renseigne"}</p>
+                          <p><span className="font-medium text-foreground">Entrée:</span> {menu?.entree ?? "Non renseignée"}</p>
+                          <p><span className="font-medium text-foreground">Dessert:</span> {menu?.dessert ?? "Non renseigné"}</p>
                           <p><span className="font-medium text-foreground">Code plat:</span> {menu?.code_plat ?? "--"}</p>
                         </div>
 
                         <div className="mt-4">
                           <div className="mb-2 flex items-center justify-between text-sm">
-                            <span className="text-muted-foreground">Disponibilite estimee</span>
+                            <span className="text-muted-foreground">Disponibilité estimée</span>
                             <span className="font-semibold text-foreground">{availability.percentage}%</span>
                           </div>
                           <div className="h-2 overflow-hidden rounded-full bg-muted">
@@ -464,20 +464,20 @@ export default function DisplayPage() {
 
                         <div className="mt-4 space-y-3">
                           <div className="grid grid-cols-2 gap-2">
-                            <NutritionStat value={nutrition ? `${nutrition.calories} kcal` : "--"} label="Energie" />
-                            <NutritionStat value={nutrition ? `${nutrition.proteins} g` : "--"} label="Proteines" />
+                            <NutritionStat value={nutrition ? `${nutrition.calories} kcal` : "--"} label="Énergie" />
+                            <NutritionStat value={nutrition ? `${nutrition.proteins} g` : "--"} label="Protéines" />
                             <NutritionStat value={nutrition ? `${nutrition.carbs} g` : "--"} label="Glucides" />
                             <NutritionStat value={nutrition ? `${nutrition.fibers} g` : "--"} label="Fibres" />
                           </div>
                           <div className="rounded-xl border border-border/70 bg-background/70 p-3">
                             <div className="mb-2 flex items-center justify-between text-sm">
-                              <span className="text-muted-foreground">Sel estime</span>
+                              <span className="text-muted-foreground">Sel estimé</span>
                               <span className="font-semibold text-foreground">
                                 {nutrition ? `${nutrition.salt} g` : "--"}
                               </span>
                             </div>
                             <div className="flex flex-wrap gap-2">
-                              {(nutrition?.tags.length ? nutrition.tags : ["Nutrition a calculer"]).map((tag) => (
+                              {(nutrition?.tags.length ? nutrition.tags : ["Nutrition à calculer"]).map((tag) => (
                                 <Badge key={tag} variant="outline">{tag}</Badge>
                               ))}
                             </div>
@@ -498,7 +498,7 @@ export default function DisplayPage() {
                 Conditions du jour
               </CardTitle>
               <CardDescription>
-                Meteo live du site et indicateurs utiles pour l&apos;ecran public.
+                Météo live du site et indicateurs utiles pour l&apos;écran public.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -508,7 +508,7 @@ export default function DisplayPage() {
                   {Math.round(todayWeather.temperature)}°C
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {todayWeatherFallback ? "Source meteo indisponible, valeurs de secours affichees." : "Mise a jour automatique en continu."}
+                  {todayWeatherFallback ? "Source météo indisponible, valeurs de secours affichées." : "Mise à jour automatique en continu."}
                 </p>
               </div>
 
@@ -516,12 +516,12 @@ export default function DisplayPage() {
                 <WeatherMetric
                   icon={<Thermometer className="size-4" />}
                   value={`${Math.round(todayWeather.temperature)}°C`}
-                  label="Temperature"
+                  label="Température"
                 />
                 <WeatherMetric
                   icon={<Droplets className="size-4" />}
                   value={`${Math.round(todayWeather.humidite)}%`}
-                  label="Humidite"
+                  label="Humidité"
                 />
                 <WeatherMetric
                   icon={<Wind className="size-4" />}
@@ -549,10 +549,10 @@ export default function DisplayPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <CalendarDays className="size-5 text-primary" />
-                Meteo sur 7 jours
+                Météo sur 7 jours
               </CardTitle>
               <CardDescription>
-                Tendance de la semaine pour anticiper la frequentation de la cantine.
+                Tendance de la semaine pour anticiper la fréquentation de la cantine.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -615,14 +615,14 @@ export default function DisplayPage() {
                               </p>
                               <p className="mt-2 font-semibold text-foreground">{menu.nom_plat}</p>
                               <p className="mt-1 text-xs text-muted-foreground">
-                                {menu.entree ?? "Sans entree"} · {menu.dessert ?? "Sans dessert"}
+                                {menu.entree ?? "Sans entrée"} · {menu.dessert ?? "Sans dessert"}
                               </p>
                             </div>
                           ))}
                         </div>
                       ) : (
                         <p className="text-sm text-muted-foreground">
-                          Aucun menu publie pour cette journee.
+                          Aucun menu publié pour cette journée.
                         </p>
                       )}
                     </div>
