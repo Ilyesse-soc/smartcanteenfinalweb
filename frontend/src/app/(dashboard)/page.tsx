@@ -20,6 +20,7 @@ import {
   Users,
 } from "lucide-react";
 
+import { cn } from "@/lib/utils";
 import { Topbar } from "@/components/topbar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -59,24 +60,25 @@ function buildPath(
     .join(" ");
 }
 
-function KpiCard({ kpi }: { kpi: DashboardKpi }) {
+function KpiCard({ kpi, index = 0 }: { kpi: DashboardKpi; index?: number }) {
   const Icon = kpi.trend_direction === "down" ? TrendingDown : TrendingUp;
 
   return (
-    <Card className="border-border/80 shadow-sm">
+    <Card
+      className="border-border/60 shadow-sm card-lift animate-fade-in-up overflow-hidden"
+      style={{ animationDelay: `${index * 70}ms` }}
+    >
       <CardContent className="p-5">
         <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{kpi.label}</p>
-            <p className="mt-2 text-3xl font-semibold tracking-tight text-foreground">{kpi.value}</p>
-          </div>
-          <div className="rounded-xl bg-primary/10 p-2 text-primary">
-            <Activity className="size-5" />
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground/80 leading-none">{kpi.label}</p>
+          <div className="rounded-lg bg-primary/10 p-1.5 text-primary shrink-0">
+            <Activity className="size-4" />
           </div>
         </div>
-        <p className="mt-3 text-sm text-muted-foreground">{kpi.detail}</p>
-        <div className="mt-3 flex items-center gap-2">
-          <Badge className={trendTone(kpi.trend_direction)}>
+        <p className="mt-3 text-[2rem] font-bold tracking-tight text-foreground leading-none">{kpi.value}</p>
+        <p className="mt-2 text-xs text-muted-foreground leading-relaxed">{kpi.detail}</p>
+        <div className="mt-3">
+          <Badge className={cn(trendTone(kpi.trend_direction), "gap-1")}>
             <Icon className="size-3" />
             {kpi.trend ?? "Aucune tendance"}
           </Badge>
@@ -88,34 +90,34 @@ function KpiCard({ kpi }: { kpi: DashboardKpi }) {
 
 function MenuSummaryCard({ menu }: { menu: DashboardMenuItem }) {
   return (
-    <div className="rounded-2xl border border-border/70 bg-background/70 p-4">
+    <div className="rounded-xl border border-border/60 bg-muted/30 p-4 transition-colors hover:bg-muted/50">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Secteur {menu.secteur}</p>
-          <h3 className="mt-2 text-lg font-semibold text-foreground">{menu.nom_plat}</h3>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground/70">Secteur {menu.secteur}</p>
+          <h3 className="mt-1.5 text-base font-bold text-foreground leading-snug">{menu.nom_plat}</h3>
         </div>
-        <Badge variant="outline">{menu.code_plat}</Badge>
+        <Badge variant="outline" className="text-[10px] shrink-0">{menu.code_plat}</Badge>
       </div>
 
-      <div className="mt-4 space-y-2 text-sm text-muted-foreground">
-        <p><span className="font-medium text-foreground">Entree:</span> {menu.entree ?? "Non renseignee"}</p>
-        <p><span className="font-medium text-foreground">Dessert:</span> {menu.dessert ?? "Non renseigne"}</p>
+      <div className="mt-3 space-y-1 text-xs text-muted-foreground">
+        <p><span className="font-semibold text-foreground/80">Entrée :</span> {menu.entree ?? "Non renseignée"}</p>
+        <p><span className="font-semibold text-foreground/80">Dessert :</span> {menu.dessert ?? "Non renseigné"}</p>
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-3 flex flex-wrap gap-1.5">
         {menu.predicted_participation_pct !== null && (
-          <Badge className="bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/10">
+          <Badge className="bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/10 text-[10px]">
             Participation {menu.predicted_participation_pct.toFixed(1)}%
           </Badge>
         )}
         {menu.predicted_waste_pct !== null && (
-          <Badge className="bg-amber-500/10 text-amber-700 hover:bg-amber-500/10">
+          <Badge className="bg-amber-500/10 text-amber-700 hover:bg-amber-500/10 text-[10px]">
             Gaspillage {menu.predicted_waste_pct.toFixed(1)}%
           </Badge>
         )}
         {menu.predicted_error && (
-          <Badge className="bg-rose-500/10 text-rose-700 hover:bg-rose-500/10">
-            Prediction indisponible
+          <Badge className="bg-rose-500/10 text-rose-700 hover:bg-rose-500/10 text-[10px]">
+            Prédiction indisponible
           </Badge>
         )}
       </div>
@@ -135,7 +137,7 @@ export default function Home() {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     if (params.get("error") === "unauthorized") {
-      toast.error("Vous n'avez pas acces a cette page avec votre role actuel.");
+      toast.error("Vous n'avez pas accès à cette page avec votre rôle actuel.");
       router.replace("/", { scroll: false });
     }
   }, [router]);
@@ -186,7 +188,7 @@ export default function Home() {
   );
 
   const latestImportLabel = useMemo(() => {
-    if (!summary?.latest_import) return "Aucun import detecte";
+    if (!summary?.latest_import) return "Aucun import détecté";
     return `${summary.latest_import.file_name} · ${formatDistanceToNowStrict(new Date(summary.latest_import.imported_at), {
       addSuffix: true,
       locale: fr,
@@ -197,21 +199,21 @@ export default function Home() {
     <>
       <Topbar title="Vue d'ensemble" breadcrumb={[{ label: "Dashboard", href: "/" }]} showNotifDot showHelpBtn />
       <main className="min-w-0 space-y-6 p-6">
-        <Card className="overflow-hidden border-primary/20 bg-gradient-to-r from-primary/8 via-primary/5 to-transparent shadow-sm">
+        <Card className="overflow-hidden border-primary/20 bg-gradient-to-r from-primary/8 via-primary/5 to-transparent shadow-sm animate-fade-in-up">
           <CardContent className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:p-6">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/15 text-primary">
-              <Sparkles className="size-7" />
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/20 text-primary ring-1 ring-primary/20">
+              <Sparkles className="size-6" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.2em] text-primary/70">
                 Pilotage live de la cantine
               </p>
-              <p className="text-2xl font-bold tracking-tight text-foreground sm:text-[28px]">
-                Toutes les cartes de cette vue sont alimentees en direct par les menus,
-                les predictions et les donnees en base.
+              <p className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+                Toutes les cartes de cette vue sont alimentées en direct par les menus,
+                les prédictions et les données en base.
               </p>
               <p className="mt-1.5 max-w-3xl text-sm text-muted-foreground">
-                Dernier import detecte: {latestImportLabel}. Les indicateurs se rafraichissent automatiquement toutes les 60 secondes.
+                Dernier import détecté : {latestImportLabel}. Rafraîchissement automatique toutes les 60 secondes.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -233,8 +235,8 @@ export default function Home() {
         )}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-          {(summary?.kpis ?? []).map((kpi) => (
-            <KpiCard key={kpi.label} kpi={kpi} />
+          {(summary?.kpis ?? []).map((kpi, i) => (
+            <KpiCard key={kpi.label} kpi={kpi} index={i} />
           ))}
           {loading && !summary && Array.from({ length: 4 }).map((_, index) => (
             <Card key={index} className="border-border/80 shadow-sm">
@@ -245,15 +247,15 @@ export default function Home() {
           ))}
         </div>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[2fr_1fr]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[2fr_1fr] animate-fade-in-up stagger-3">
           <Card>
             <CardHeader className="flex-row items-center justify-between pb-2">
               <div>
-                <CardTitle className="text-base">Predictions sur 7 jours</CardTitle>
-                <CardDescription>Participation et gaspillage moyens a partir des menus predicts.</CardDescription>
+                <CardTitle className="text-base">Prédictions sur 7 jours</CardTitle>
+                <CardDescription>Participation et gaspillage moyens à partir des menus prédits.</CardDescription>
               </div>
               <Badge className="bg-primary/10 text-primary hover:bg-primary/10">
-                {summary ? `${summary.prediction_ready_count} prediction(s)` : "Live"}
+                {summary ? `${summary.prediction_ready_count} prédiction(s)` : "Live"}
               </Badge>
             </CardHeader>
             <CardContent>
@@ -273,11 +275,11 @@ export default function Home() {
                   <div className="mt-3 flex flex-wrap gap-5">
                     <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       <span className="inline-block h-0.5 w-3 rounded-full bg-emerald-500" />
-                      Participation prevue
+                      Participation prévue
                     </span>
                     <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       <span className="inline-block h-0.5 w-3 rounded-full bg-amber-500" />
-                      Gaspillage prevu
+                      Gaspillage prévu
                     </span>
                   </div>
                 </>
@@ -293,7 +295,7 @@ export default function Home() {
             <CardHeader className="flex-row items-center justify-between pb-2">
               <div>
                 <CardTitle className="text-base">Alertes live</CardTitle>
-                <CardDescription>Generees a partir des menus, predictions et imports.</CardDescription>
+                <CardDescription>Générées à partir des menus, prédictions et imports.</CardDescription>
               </div>
               <Badge className="bg-amber-500/10 text-amber-700 hover:bg-amber-500/10">
                 {summary?.alerts.length ?? 0} active(s)
@@ -315,7 +317,7 @@ export default function Home() {
           </Card>
         </div>
 
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.15fr_1fr_1fr_1fr]">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.15fr_1fr_1fr_1fr] animate-fade-in-up stagger-5">
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="flex items-center gap-2 text-base">
@@ -333,7 +335,7 @@ export default function Home() {
                 </div>
               ) : (
                 <div className="flex min-h-48 items-center justify-center text-sm text-muted-foreground">
-                  Aucun menu publie pour aujourd&apos;hui.
+                  Aucun menu publié pour aujourd&apos;hui.
                 </div>
               )}
             </CardContent>
@@ -343,9 +345,9 @@ export default function Home() {
             <CardHeader className="pb-2">
               <CardTitle className="flex items-center gap-2 text-base">
                 <CalendarDays className="size-5 text-primary" />
-                Menus a venir
+                Menus à venir
               </CardTitle>
-              <CardDescription>Prochains menus trouves dans la base.</CardDescription>
+              <CardDescription>Prochains menus trouvés dans la base.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               {(summary?.upcoming_menus ?? []).map((menu) => (
@@ -358,13 +360,13 @@ export default function Home() {
                     <Badge variant="outline">Secteur {menu.secteur}</Badge>
                   </div>
                   <p className="mt-2 text-sm text-muted-foreground">
-                    {menu.entree ?? "Sans entree"} · {menu.dessert ?? "Sans dessert"}
+                    {menu.entree ?? "Sans entrée"} · {menu.dessert ?? "Sans dessert"}
                   </p>
                 </div>
               ))}
               {!summary?.upcoming_menus.length && (
                 <div className="flex min-h-48 items-center justify-center text-sm text-muted-foreground">
-                  Aucun menu a venir en base.
+                  Aucun menu à venir en base.
                 </div>
               )}
             </CardContent>
@@ -376,7 +378,7 @@ export default function Home() {
                 <Package className="size-5 text-primary" />
                 Stocks critiques
               </CardTitle>
-              <CardDescription>Projection live des produits a reassortir selon les menus a venir.</CardDescription>
+              <CardDescription>Projection live des produits à réassortir selon les menus à venir.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               {(summary?.critical_stocks ?? []).map((item) => (
@@ -401,13 +403,13 @@ export default function Home() {
                     </Badge>
                   </div>
                   <p className="mt-2 text-sm text-muted-foreground">
-                    Reste estime: {item.remaining_quantity} {item.unit} · {item.source_menu_count} menu(s) concernes
+                    Reste estimé: {item.remaining_quantity} {item.unit} · {item.source_menu_count} menu(s) concernés
                   </p>
                 </div>
               ))}
               {!summary?.critical_stocks.length && (
                 <div className="flex min-h-48 items-center justify-center text-sm text-muted-foreground">
-                  Aucun stock critique detecte.
+                  Aucun stock critique détecté.
                 </div>
               )}
             </CardContent>
@@ -417,23 +419,23 @@ export default function Home() {
             <CardHeader className="pb-2">
               <CardTitle className="flex items-center gap-2 text-base">
                 <Database className="size-5 text-primary" />
-                Dernieres donnees base
+                Dernières données base
               </CardTitle>
-              <CardDescription>Imports CSV et mises a jour de menus detectes en direct.</CardDescription>
+              <CardDescription>Imports CSV et mises à jour de menus détectés en direct.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="rounded-xl border border-border/70 bg-background/70 p-4">
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Database className="size-4" />
-                  Import le plus recent
+                  Import le plus récent
                 </div>
                 <p className="mt-2 font-semibold text-foreground">
                   {summary?.latest_import?.file_name ?? "Aucun import"}
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {summary?.latest_import
-                    ? `${summary.latest_import.row_count} lignes · date cible ${summary.latest_import.selected_date ?? "non definie"}`
-                    : "Charge un CSV depuis la page Base de donnees pour enrichir la base."}
+                    ? `${summary.latest_import.row_count} lignes · date cible ${summary.latest_import.selected_date ?? "non définie"}`
+                    : "Charge un CSV depuis la page Base de données pour enrichir la base."}
                 </p>
               </div>
 
@@ -449,7 +451,7 @@ export default function Home() {
               </div>
 
               <div className="space-y-2">
-                <p className="text-sm font-medium text-foreground">Mises a jour recentes</p>
+                <p className="text-sm font-medium text-foreground">Mises à jour récentes</p>
                 {(summary?.recent_menu_updates ?? []).slice(0, 4).map((menu) => (
                   <div key={menu.ulid} className="rounded-xl bg-muted/55 p-3">
                     <p className="text-sm font-semibold text-foreground">{menu.nom_plat}</p>

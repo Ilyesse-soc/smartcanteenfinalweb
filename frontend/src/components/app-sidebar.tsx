@@ -101,16 +101,16 @@ export function AppSidebar() {
       >
         <div
           className={cn(
-            "flex items-center py-4 border-b border-sidebar-border/80",
+            "flex items-center py-4 border-b border-sidebar-border/60",
             narrow ? "flex-col gap-2 px-2" : "flex-row justify-between gap-2 px-4"
           )}
         >
           {!narrow && (
-            <div className="flex items-center gap-2 min-w-0 flex-1">
-              <div className="w-9 h-9 bg-sidebar-primary rounded-lg flex items-center justify-center text-sidebar-primary-foreground shrink-0">
-                <Leaf size={18} strokeWidth={2} />
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <div className="w-9 h-9 bg-gradient-to-br from-sidebar-primary to-emerald-600 rounded-xl flex items-center justify-center text-sidebar-primary-foreground shrink-0 shadow-sm shadow-primary/30">
+                <Leaf size={17} strokeWidth={2.5} />
               </div>
-              <span className="font-[var(--font-sora)] font-bold text-[20px] tracking-tight text-sidebar-foreground truncate">
+              <span className="font-heading font-bold text-[19px] tracking-tight text-sidebar-foreground truncate">
                 Smart<span className="text-sidebar-primary">Canteen</span>
               </span>
             </div>
@@ -128,15 +128,15 @@ export function AppSidebar() {
           </button>
 
           {narrow && (
-            <div className="w-9 h-9 bg-sidebar-primary rounded-lg flex items-center justify-center text-sidebar-primary-foreground shrink-0">
-              <Leaf size={18} strokeWidth={2} />
+            <div className="w-9 h-9 bg-gradient-to-br from-sidebar-primary to-emerald-600 rounded-xl flex items-center justify-center text-sidebar-primary-foreground shrink-0 shadow-sm shadow-primary/30">
+              <Leaf size={17} strokeWidth={2.5} />
             </div>
           )}
         </div>
 
         <nav className="flex-1 overflow-y-auto overflow-x-hidden px-2 py-3">
           {!narrow && (
-            <p className="text-[10px] font-semibold uppercase tracking-[2px] text-sidebar-foreground/40 px-3 pt-2 pb-2">
+            <p className="text-[10px] font-semibold uppercase tracking-[2px] text-sidebar-foreground/30 px-3 pt-2 pb-2">
               Navigation
             </p>
           )}
@@ -151,14 +151,18 @@ export function AppSidebar() {
                   href={item.href}
                   title={narrow ? item.label : undefined}
                   className={cn(
-                    "flex items-center rounded-lg text-[13px] font-medium transition-all duration-200",
-                    narrow ? "justify-center px-0 py-2.5 mx-auto w-11" : "gap-3 px-3 py-2.5",
-                    isActive
-                      ? "bg-sidebar-primary/15 text-sidebar-primary"
-                      : "text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-foreground"
+                    "flex items-center text-[13px] font-medium transition-all duration-200 rounded-lg",
+                    narrow
+                      ? cn("justify-center px-0 py-2.5 mx-auto w-11", isActive ? "bg-sidebar-primary/15 text-sidebar-primary" : "text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-foreground")
+                      : cn(
+                          "gap-3 py-2.5 pr-3",
+                          isActive
+                            ? "bg-sidebar-primary/12 text-sidebar-primary pl-[11px] border-l-[3px] border-sidebar-primary rounded-l-none"
+                            : "text-sidebar-foreground/60 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground pl-3 border-l-[3px] border-transparent"
+                        )
                   )}
                 >
-                  <Icon size={18} strokeWidth={2} className="shrink-0" />
+                  <Icon size={17} strokeWidth={isActive ? 2.5 : 2} className="shrink-0" />
                   {!narrow && <span className="flex-1 truncate">{item.label}</span>}
                 </Link>
               );
@@ -186,8 +190,8 @@ export function AppSidebar() {
           </div>
           {!narrow && (
             <div className="flex-1 min-w-0">
-              <p className="text-[13px] font-semibold text-sidebar-foreground truncate">{user.full_name}</p>
-              <p className="text-[11px] text-sidebar-foreground/50">{ROLE_LABELS[user.role].label}</p>
+              <p className="text-[13px] font-semibold text-sidebar-foreground truncate leading-snug">{user.full_name}</p>
+              <p className="text-[11px] text-sidebar-primary/70 font-medium">{ROLE_LABELS[user.role].label}</p>
             </div>
           )}
           <button

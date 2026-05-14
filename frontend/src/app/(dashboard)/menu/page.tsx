@@ -66,12 +66,16 @@ function PredictionBadge({
   recalculating: boolean;
   onRecalculate: (m: Menu) => void;
 }) {
-  if (menu.predicted_error) {
+  const noPrediction = menu.predicted_participation === null && menu.predicted_waste === null;
+
+  if (menu.predicted_error || (noPrediction && canWrite)) {
     return (
       <div className="flex items-center gap-1.5 flex-wrap mt-1">
-        <Badge variant="outline" className="text-amber-700 border-amber-300 bg-amber-50 text-[10px]">
-          Prédiction indisponible
-        </Badge>
+        {menu.predicted_error && (
+          <Badge variant="outline" className="text-amber-700 border-amber-300 bg-amber-50 text-[10px]">
+            Prédiction indisponible
+          </Badge>
+        )}
         {canWrite && (
           <button
             type="button"
@@ -80,7 +84,7 @@ function PredictionBadge({
             className="inline-flex items-center gap-1 text-[10px] text-amber-700 hover:text-amber-900 border border-amber-300 rounded px-1.5 py-0.5 bg-amber-50 hover:bg-amber-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <RefreshCw size={10} className={recalculating ? "animate-spin" : ""} />
-            {recalculating ? "En cours…" : "Recalculer"}
+            {recalculating ? "En cours…" : menu.predicted_error ? "Recalculer" : "Calculer"}
           </button>
         )}
       </div>
@@ -154,7 +158,7 @@ function MenuCard({
           <p className="text-[10px] text-muted-foreground truncate">{menu.dessert}</p>
         )}
         {menu.planned_servings !== null && (
-          <p className="text-[10px] text-muted-foreground">{menu.planned_servings} portions prevues</p>
+          <p className="text-[10px] text-muted-foreground">{menu.planned_servings} portions prévues</p>
         )}
       </div>
 
@@ -273,7 +277,7 @@ function MenuFormDialog({
         || parsedPlannedServings < 0
       )
     ) {
-      toast.error("Le nombre de portions prevues doit etre un entier positif.");
+      toast.error("Le nombre de portions prévues doit être un entier positif.");
       return;
     }
     const plannedServings = parsedPlannedServings;
@@ -410,7 +414,7 @@ function MenuFormDialog({
 
           <div className="space-y-1.5">
             <label className="text-sm font-medium" htmlFor="menu-planned-servings">
-              Portions prevues <span className="text-muted-foreground text-xs">(optionnel)</span>
+              Portions prévues <span className="text-muted-foreground text-xs">(optionnel)</span>
             </label>
             <Input
               id="menu-planned-servings"

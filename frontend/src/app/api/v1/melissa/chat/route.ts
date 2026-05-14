@@ -221,7 +221,7 @@ async function buildLiveContext(question: string): Promise<MelissaContext> {
 
   const [dashboard, stocks, menuPlans] = await Promise.all([
     fetchInternalJson<DashboardSummary>(`${API_URL}/dashboard/summary`, authHeader),
-    fetchInternalJson<StocksSummary>(`${API_URL}/stocks/summary?coverage_days=7`, authHeader),
+    fetchInternalJson<StocksSummary>(`${API_URL}/stocks/summary?coverage_days=5`, authHeader),
     fetchInternalJson<{ items: MenuPlan[] }>(`${API_URL}/inventory/menus/plans?days=7`, authHeader),
   ]);
 
